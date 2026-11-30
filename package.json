@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:browser": "node tests/browser-check.cjs"
+    "test:browser": "node tests/browser-check.cjs",
+    "sandcastle": "npx tsx .sandcastle/main.mts"
   },
   "dependencies": {
     "next": "^14.2.35",
@@ -15,6 +16,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@ai-hero/sandcastle": "^0.15.0",
     "@types/node": "^20.12.12",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
