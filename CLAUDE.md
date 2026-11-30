@@ -65,3 +65,17 @@ Rollback), какие логи снимать при рецидиве, мони�
 
 - **2026-04-20 session-1** — scaffold создан вручную по явному ТЗ пользователя, `npm install` прогнан. Phase 2 (полный набор docs STRATEGIC_PLAN/PRD/ARCHITECTURE/IMPLEMENTATION_PLAN) пропущена: для однофайлового лендинга избыточно, ТЗ умещается в этом CLAUDE.md. Если проект разрастётся — пересобрать документацию через `/blueprint`.
 - **2026-04-20 session-2** — бамп `next@14.2.15 → 14.2.35` (critical CVE закрыт, high остаётся — фикс в 14.x не планируется). Создан `app/components/HeroSection.tsx`, подключён в `app/page.tsx`. Зафиксирован новый прод-хост `185.221.213.104`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues ведутся в GitHub Issues репозитория `HiH-DimaN/hihol-landing` через `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Пять стандартных меток: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: один `GLOSSARY.md` и `docs/adr/` в корне репозитория. See `docs/agents/domain.md`.
