@@ -3,7 +3,7 @@ export type Faq = { q: string; a: string }
 export const faqs: Faq[] = [
   {
     q: 'Сколько стоит AI-автоматизация бизнес-процессов под ключ?',
-    a: 'Ориентиры: AI-ассистент Start — 50–80 тыс. ₽, Plus — 120–180 тыс. ₽, Pro — 220–320 тыс. ₽. Автоматизация заявок и CRM — 40–100 тыс. ₽, парсинг данных — 50–150 тыс. ₽, Telegram Mini App — 150–350 тыс. ₽, голосовой бот — 200–400 тыс. ₽. Точную цену фиксируем после экспресс-анкеты и карты процесса.',
+    a: 'Ориентиры: автоматизация одного процесса (заявки и CRM, документы, парсинг данных, регулярный отчёт) — от 40 тыс. ₽, AI-ассистент или RAG по документам — 50–320 тыс. ₽, Telegram Mini App — 150–350 тыс. ₽, голосовой AI-бот — 200–400 тыс. ₽. Точную цену фиксируем после экспресс-анкеты и карты процесса.',
   },
   {
     q: 'Как проходит оплата?',
@@ -43,7 +43,7 @@ export const faqs: Faq[] = [
   },
   {
     q: 'Сколько стоит AI-бот для бизнеса в 2026 году?',
-    a: 'Простой AI-бот с базой знаний стоит 50–80 тыс. ₽. Бот с RAG, аналитикой и несколькими каналами — 120–180 тыс. ₽. Бот с CRM, ролями, логами и сложными правилами — 220–320 тыс. ₽.',
+    a: 'AI-ассистент с базой знаний стоит 50–320 тыс. ₽. Ближе к нижней границе — один канал и небольшая база документов. Цену повышают RAG по большому объёму документов, несколько каналов, аналитика вопросов, интеграция с CRM, роли, логи и сложные правила эскалации.',
   },
   {
     q: 'Чем AI-бот отличается от обычного чат-бота?',
@@ -205,13 +205,16 @@ export const faqs: Faq[] = [
 
 export const homeFaqs = faqs.slice(0, 10)
 
-export type FaqTopic = { slug: string; label: string; items: Faq[] }
+// `seeAlso`: a line at the end of the topic linking other topics, so a reader
+// finds questions that live elsewhere without repeating them here.
+export type FaqSeeAlso = { lead: string; slugs: string[] }
+export type FaqTopic = { slug: string; label: string; items: Faq[]; seeAlso?: FaqSeeAlso }
 
 // Topics of /ai/faq. Questions are referenced by their exact text so the
 // answers stay in `faqs` above; a renamed question fails the build here.
 // Left out on purpose: the retired «AI-ассистент Start / Plus / Pro» tariff
 // questions and «Кому принадлежит код?», which already sits in the /ai FAQ.
-const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[] }[] = [
+const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[]; seeAlso?: FaqSeeAlso }[] = [
   {
     slug: 'ceny',
     label: 'Цены и оплата',
@@ -222,6 +225,7 @@ const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[] }[
       'Сколько стоит AI-бот для бизнеса в 2026 году?',
       'Есть ли гарантия окупаемости?',
     ],
+    seeAlso: { lead: 'Цены на Telegram Mini App и голосового бота — в темах', slugs: ['mini-app', 'golos'] },
   },
   {
     slug: 'dogovor',
@@ -314,10 +318,15 @@ function findFaq(question: string): Faq {
   return faq
 }
 
-export const faqTopics: FaqTopic[] = FAQ_TOPIC_QUESTIONS.map(({ slug, label, questions }) => ({
+export const faqTopics: FaqTopic[] = FAQ_TOPIC_QUESTIONS.map(({ slug, label, questions, seeAlso }) => ({
   slug,
   label,
   items: questions.map(findFaq),
+  seeAlso,
 }))
+
+for (const slug of faqTopics.flatMap((topic) => topic.seeAlso?.slugs ?? [])) {
+  if (!faqTopics.some((topic) => topic.slug === slug)) throw new Error(`FAQ topic links a missing topic: ${slug}`)
+}
 
 export const faqTopicsTotal = faqTopics.reduce((sum, topic) => sum + topic.items.length, 0)

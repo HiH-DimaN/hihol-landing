@@ -61,6 +61,20 @@ export default function AiFaqPage() {
                     <AiFaqItem key={item.q} item={item} />
                   ))}
                 </div>
+                {topic.seeAlso && (
+                  <p className="mt-4 text-[var(--text-muted)]">
+                    {topic.seeAlso.lead}{' '}
+                    {topic.seeAlso.slugs.map((slug, i) => (
+                      <span key={slug}>
+                        {i > 0 && ' и '}
+                        <a href={`#${slug}`} className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
+                          {faqTopics.find((t) => t.slug === slug)?.label}
+                        </a>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                )}
               </section>
             ))}
           </div>

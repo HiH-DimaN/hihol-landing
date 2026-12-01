@@ -92,3 +92,40 @@ test('/ai/faq ends with the same intake CTA as /ai', async () => {
   assert.ok(cta, 'missing the final CTA section #contacts-ai')
   assert.match(cta, /href="\/ai-diagnostika[^"]*"/, 'the final CTA must link to the intake form')
 })
+
+const PRICE = /(?:от\s+\d+|\d+\s*[–-]\s*\d+)\s+тыс\.\s*₽/g
+const prices = (s) => [...s.replace(/\s+/g, ' ').matchAll(PRICE)].map(([p]) => p.replace(/\s*[–-]\s*/, '–'))
+
+test('/ai/faq answers quote only prices shown on /ai', async () => {
+  const aiVisible = text((await read('out/ai.html')).replace(/<script[\s\S]*?<\/script>/g, ''))
+  const aiPrices = new Set(prices(aiVisible))
+  assert.ok(aiPrices.size > 0, 'no prices found on /ai')
+
+  const found = sections(await read('out/ai/faq.html'))
+  const ceny = found.find((s) => s.id === 'ceny')
+  assert.ok(ceny && prices(ceny.answers.join(' ')).length > 0, 'the ceny topic must quote prices')
+  for (const s of found) {
+    s.answers.forEach((a, i) => {
+      for (const p of prices(a)) {
+        assert.ok(aiPrices.has(p), `${s.id}: «${s.questions[i]}» quotes ${p}, not on /ai (${[...aiPrices].join(', ')})`)
+      }
+    })
+  }
+})
+
+test('/ai/faq answers do not mention the retired Start / Plus / Pro tariffs', async () => {
+  for (const s of sections(await read('out/ai/faq.html'))) {
+    s.answers.forEach((a, i) => {
+      assert.doesNotMatch(a, /\b(Start|Plus|Pro)\b/, `${s.id}: «${s.questions[i]}» mentions a retired tariff`)
+    })
+  }
+})
+
+test('/ai/faq prices topic points to the Mini App and voice bot price questions', async () => {
+  const html = await read('out/ai/faq.html')
+  const ceny = html.match(/<section[^>]*\bid="ceny"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(ceny, 'missing section #ceny')
+  const outsideAnswers = ceny.replace(/<details[\s\S]*?<\/details>/g, '')
+  assert.match(outsideAnswers, /href="#mini-app"/, 'ceny: no link to #mini-app')
+  assert.match(outsideAnswers, /href="#golos"/, 'ceny: no link to #golos')
+})
