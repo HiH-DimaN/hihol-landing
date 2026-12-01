@@ -93,6 +93,51 @@ test('/ai/faq ends with the same intake CTA as /ai', async () => {
   assert.match(cta, /href="\/ai-diagnostika[^"]*"/, 'the final CTA must link to the intake form')
 })
 
+const PRICE = /(?:от\s+\d+|\d+\s*[–-]\s*\d+)\s+тыс\.\s*₽/gi
+const prices = (s) =>
+  [...s.replace(/\s+/g, ' ').matchAll(PRICE)].map(([p]) => p.toLowerCase().replace(/\s*[–-]\s*/, '–'))
+
+test('/ai/faq answers quote only prices from the offer cards on /ai', async () => {
+  // The reference is the price cards (#solutions, #pricing-ai), not the whole page:
+  // the short FAQ on /ai could otherwise vouch for a stale price.
+  const ai = await read('out/ai.html')
+  const cards = ['solutions', 'pricing-ai'].map((id) => {
+    const body = ai.match(new RegExp(`<section[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)<\\/section>`))?.[1]
+    assert.ok(body, `missing section #${id} on /ai`)
+    return text(body)
+  })
+  const aiPrices = new Set(prices(cards.join(' ')))
+  assert.ok(aiPrices.size > 0, 'no prices found in the /ai offer cards')
+
+  const found = sections(await read('out/ai/faq.html'))
+  const ceny = found.find((s) => s.id === 'ceny')
+  assert.ok(ceny && prices(ceny.answers.join(' ')).length > 0, 'the ceny topic must quote prices')
+  for (const s of found) {
+    s.answers.forEach((a, i) => {
+      for (const p of prices(a)) {
+        assert.ok(aiPrices.has(p), `${s.id}: «${s.questions[i]}» quotes ${p}, not on /ai (${[...aiPrices].join(', ')})`)
+      }
+    })
+  }
+})
+
+test('/ai/faq answers do not mention the retired Start / Plus / Pro tariffs', async () => {
+  for (const s of sections(await read('out/ai/faq.html'))) {
+    s.answers.forEach((a, i) => {
+      assert.doesNotMatch(a, /\b(Start|Plus|Pro)\b/, `${s.id}: «${s.questions[i]}» mentions a retired tariff`)
+    })
+  }
+})
+
+test('/ai/faq prices topic points to the Mini App and voice bot price questions', async () => {
+  const html = await read('out/ai/faq.html')
+  const ceny = html.match(/<section[^>]*\bid="ceny"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(ceny, 'missing section #ceny')
+  const outsideAnswers = ceny.replace(/<details[\s\S]*?<\/details>/g, '')
+  assert.match(outsideAnswers, /href="#mini-app"/, 'ceny: no link to #mini-app')
+  assert.match(outsideAnswers, /href="#golos"/, 'ceny: no link to #golos')
+})
+
 const jsonLd = (html) =>
   [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map(([, body]) => JSON.parse(body))

@@ -28,7 +28,7 @@ export default function AgencyPartner() {
                   </article>
                 ))}
               </div>
-              <div className="mt-4 rounded-xl border border-[var(--accent)]/50 bg-[var(--accent)]/10 p-4">
+              <div className="mt-4 rounded-xl border border-[color:color-mix(in_srgb,var(--accent)_50%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_10%,transparent)] p-4">
                 <p className="font-semibold text-[var(--text)]">{AGENCY.pilot}</p>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">{AGENCY.pilotNote}</p>
               </div>

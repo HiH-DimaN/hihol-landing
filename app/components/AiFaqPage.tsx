@@ -1,11 +1,13 @@
 import { faqTopics, faqTopicsTotal } from '../lib/faqs'
 import SiteFooter from './SiteFooter'
 import AiFaqItem from './ai/AiFaqItem'
+import AiFaqToc from './ai/AiFaqToc'
 import AiHeader from './ai/AiHeader'
 import { AiFinalCta } from './ai/AiPrivacyFaq'
 
 // Server-rendered: topic links are plain anchors and answers are <details>,
-// so the page works fully without JavaScript.
+// so the page works fully without JavaScript. The desktop TOC (AiFaqToc) is a
+// client island that only adds current-topic highlighting on top.
 export default function AiFaqPage() {
   return (
     <div className="compliance-theme compliance-home ai-home min-h-screen">
@@ -36,21 +38,7 @@ export default function AiFaqPage() {
         </nav>
 
         <div className="mx-auto grid max-w-[1120px] gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:py-12">
-          <nav aria-label="Оглавление" className="hidden lg:block">
-            <div className="sticky top-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Темы</p>
-              {faqTopics.map((topic) => (
-                <a
-                  key={topic.slug}
-                  href={`#${topic.slug}`}
-                  className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-[var(--text)] hover:bg-[var(--surface-2)]"
-                >
-                  <span>{topic.label}</span>
-                  <span className="text-[var(--text-muted)]">{topic.items.length}</span>
-                </a>
-              ))}
-            </div>
-          </nav>
+          <AiFaqToc topics={faqTopics.map(({ slug, label, items }) => ({ slug, label, count: items.length }))} />
 
           <div className="min-w-0">
             {faqTopics.map((topic) => (
@@ -61,6 +49,20 @@ export default function AiFaqPage() {
                     <AiFaqItem key={item.q} item={item} />
                   ))}
                 </div>
+                {topic.seeAlso && (
+                  <p className="mt-4 text-[var(--text-muted)]">
+                    {topic.seeAlso.lead}{' '}
+                    {topic.seeAlso.topics.map((link, i) => (
+                      <span key={link.slug}>
+                        {i > 0 && ' и '}
+                        <a href={`#${link.slug}`} className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
+                          {link.label}
+                        </a>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                )}
               </section>
             ))}
           </div>

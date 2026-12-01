@@ -21,7 +21,7 @@ const rows = siteMap
   .split('\n')
   .filter((line) => line.startsWith('| `'))
   .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
-const filePaths = (cell) => [...cell.matchAll(/`((?:app|tests|backend|public|docs|deploy)\/[^`*\s]+)`/g)].map((m) => m[1])
+const filePaths = (cell) => [...cell.matchAll(/`((?:app|tests|backend|public|docs|deploy|\.github)\/[^`*\s]+)`/g)].map((m) => m[1])
 
 test('the site-map table lists exactly the routes under app/', () => {
   const mapped = rows.flatMap(([routeCell]) => [...routeCell.matchAll(/`(\/[^`]*)`/g)].map((m) => m[1]))

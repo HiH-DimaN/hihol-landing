@@ -44,7 +44,7 @@ export default function AuditScope() {
         ))}
       </div>
 
-      <p className="mt-5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-3 text-sm font-medium text-[var(--text)]">
+      <p className="mt-5 rounded-lg border border-[color:color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_10%,transparent)] px-4 py-3 text-sm font-medium text-[var(--text)]">
         {DELIVERABLES.footNote}
       </p>
     </section>

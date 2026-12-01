@@ -30,7 +30,7 @@ function PricingTierCard({ tier }: { tier: PricingTier }) {
         ))}
       </ul>
       {tier.addon && (
-        <p className="mt-4 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-sm font-medium text-[var(--text)]">
+        <p className="mt-4 rounded-lg border border-[color:color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_10%,transparent)] px-3 py-2 text-sm font-medium text-[var(--text)]">
           {tier.addon}
         </p>
       )}

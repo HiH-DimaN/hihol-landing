@@ -24,7 +24,7 @@ export default function ScannerDiff() {
                 className="flex gap-3 text-sm leading-relaxed text-[var(--text-muted)]"
               >
                 <span
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--danger)]/15 text-xs font-bold text-[var(--danger)]"
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--danger)_15%,transparent)] text-xs font-bold text-[var(--danger)]"
                   aria-hidden="true"
                 >
                   ✕
@@ -35,7 +35,7 @@ export default function ScannerDiff() {
           </ul>
         </div>
 
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 p-5 sm:p-6">
+        <div className="rounded-xl border border-[color:color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_10%,transparent)] p-5 sm:p-6">
           <h3 className="text-base font-semibold text-[var(--text)]">
             {SCANNER_DIFF.doTitle}
           </h3>

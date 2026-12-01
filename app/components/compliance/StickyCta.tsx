@@ -18,7 +18,7 @@ export default function StickyCta() {
   if (!show) return null
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/98 p-3 backdrop-blur-sm md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[color:color-mix(in_srgb,var(--bg)_98%,transparent)] p-3 backdrop-blur-sm md:hidden">
       <TrackedLink
         href={CONTACT.checkAnchor}
         goalName="cta_sticky_check"
