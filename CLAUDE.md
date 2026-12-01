@@ -22,6 +22,7 @@
 |---------|-----|-----------|--------|
 | `/` | Аудит сайта по 152-ФЗ | `app/components/Compliance152Landing.tsx` (секции в `app/components/compliance/`), JSON-LD `app/components/HomeStructuredData.tsx` | `app/lib/complianceData.ts` (`PRICING`, `FAQ`, `SEO_152`) |
 | `/ai` | AI-автоматизация: решения, процесс, цены, FAQ | `app/components/AiSolutionsPage.tsx` (секции в `app/components/ai/`), JSON-LD `app/components/AiStructuredData.tsx` | `app/lib/aiData.ts` (`AI_PRICE_GROUPS`, `AI_FAQ`, `AI_SEO`) |
+| `/ai/faq` | Вопросы об AI-автоматизации: 46 вопросов в 8 темах | `app/components/AiFaqPage.tsx`, вопрос — `app/components/ai/AiFaqItem.tsx` | `app/lib/faqs.ts` (`faqTopics`) |
 | `/ai-diagnostika` | Анкета AI-диагностики, шлёт заявку в `/api/leads` | `app/ai-diagnostika/page.tsx` + `app/components/AiDiagnosticForm.tsx` | `app/lib/aiIntakeData.ts`; API — `backend/` (FastAPI, см. `backend/README.md`) |
 | `/b2b-automation`, `/ai-assistant-business`, `/ai-crm`, `/telegram-mini-app`, `/voice-bot`, `/ai-for-experts`, `/avtomatizaciya-ucheta` | Нишевые лендинги | `app/components/NicheLandingPage.tsx` | `app/lib/nichePages.ts` (`nichePages`, `nichePageList`) |
 | `/skolko-stoit-ai-bot`, `/kak-vnedrit-rag`, `/telegram-mini-app-dlya-biznesa`, `/golosovoy-bot-dlya-vhodyaschih-zvonkov` | Гайды | `app/components/GuidePage.tsx` | `app/lib/guidePages.ts` (`guidePages`, `guidePageList`) |
@@ -34,10 +35,10 @@
 - Контакты, имя сайта, даты публикации/изменения — `app/lib/site.ts`.
 - SEO-хелперы и OG/Twitter-картинки — `app/lib/seo.ts`; картинки `app/opengraph-image.tsx`, `app/twitter-image.tsx`, иконки `app/icon.tsx` (`/icon`), `app/apple-icon.tsx` (`/apple-icon`); `app/sitemap.ts` (собирает ниши и гайды из списков выше), `app/robots.ts`, `public/llms.txt`.
 - Цены: 152-ФЗ — `PRICING` в `app/lib/complianceData.ts`; AI — `AI_PRICE_GROUPS` в `app/lib/aiData.ts`; ниши и гайды держат свои строки цен в своих модулях.
-- FAQ: `FAQ` (`/`), `AI_FAQ` (`/ai`), поле `faq` у ниш и гайдов; тип `Faq` — `app/lib/faqs.ts`.
+- FAQ: `FAQ` (`/`), `AI_FAQ` (`/ai`), `faqTopics` (`/ai/faq`, тексты в `faqs`), поле `faq` у ниш и гайдов; тип `Faq` — `app/lib/faqs.ts`.
 - Общий layout, Метрика и cookie-баннер — `app/layout.tsx`, `app/components/YandexMetrika.tsx`, `app/components/CookieConsent.tsx`; глобальный JSON-LD — `app/components/StructuredData.tsx`; футер — `app/components/SiteFooter.tsx`; шапка AI-страниц — `app/components/ai/AiHeader.tsx`.
 
-Тесты, читающие собранный `out/` (сначала `npm run build`): `tests/legacy-pages-refactor.test.mjs`, `tests/seo-consistency.test.mjs`. Браузерные проверки (`tests/ai-browser-check.cjs`, `tests/ai-intake-browser-check.cjs`, `tests/browser-check.cjs`) ходят на `TARGET_URL` (по умолчанию dev-сервер на 3100); `tests/static-server.cjs` умеет отдавать `out/` локально. Карту сверяет с `app/` тест `tests/claude-md-map.test.mjs`.
+Тесты, читающие собранный `out/` (сначала `npm run build`): `tests/legacy-pages-refactor.test.mjs`, `tests/seo-consistency.test.mjs`, `tests/ai-faq.test.mjs`. Браузерные проверки (`tests/ai-browser-check.cjs`, `tests/ai-intake-browser-check.cjs`, `tests/browser-check.cjs`) ходят на `TARGET_URL` (по умолчанию dev-сервер на 3100); `tests/static-server.cjs` умеет отдавать `out/` локально. Карту сверяет с `app/` тест `tests/claude-md-map.test.mjs`.
 
 ## Правила
 
