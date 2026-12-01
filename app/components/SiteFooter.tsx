@@ -46,6 +46,7 @@ export default function SiteFooter({
 }) {
   const s = styles[variant]
   const copy = content[direction]
+  const year = new Date().getFullYear()
   return (
     <footer className={s.footer}>
       <div className="mx-auto grid max-w-7xl gap-6 text-sm md:grid-cols-[1.2fr_1fr_1fr] md:items-end">
@@ -67,7 +68,10 @@ export default function SiteFooter({
           <Link href={PRIVACY_HREF} className={s.privacy}>Политика обработки данных</Link>
         </div>
       </div>
-      <div className={`mx-auto mt-6 max-w-7xl text-xs leading-relaxed ${s.muted}`}>{copy.note}</div>
+      <div className={`mx-auto mt-6 grid max-w-7xl gap-2 text-xs leading-relaxed ${s.muted}`}>
+        <p>{copy.note}</p>
+        <p>© {year} HIHOL</p>
+      </div>
     </footer>
   )
 }
