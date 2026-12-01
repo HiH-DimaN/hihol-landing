@@ -22,7 +22,9 @@
 //   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
 
 import { execFileSync } from "node:child_process";
-import { availableParallelism, loadavg } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, homedir, loadavg, tmpdir } from "node:os";
+import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 
@@ -50,12 +52,22 @@ const BASE = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encodi
 
 // Push the reviewed branch and open a draft PR that closes its issue on merge.
 // Runs on the host, so it uses the host's git and gh logins.
-function openDraftPr(branch: string): void {
+function openDraftPr(branch: string, review: string): void {
   const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const log = git("log", "--reverse", "--format=%B%n----", `${BASE}..${branch}`);
   const issues = [...new Set([...log.matchAll(/Refs #(\d+)/g)].map((m) => m[1]))];
   const title = git("log", "--reverse", "--format=%s", `${BASE}..${branch}`).split("\n")[0];
-  const body = [...issues.map((n) => `Closes #${n}`), "", "Opened by Sandcastle after implement + review.", "", log].join("\n");
+  const body = [
+    ...issues.map((n) => `Closes #${n}`),
+    "",
+    "Opened by Sandcastle after implement, review and xreview triage.",
+    "",
+    log,
+    "",
+    "## Independent review (xreview)",
+    "",
+    review,
+  ].join("\n");
   git("push", "-u", "origin", branch);
   execFileSync("gh", ["pr", "create", "--draft", "--base", BASE, "--head", branch, "--title", title, "--body", body], { stdio: "inherit" });
 }
@@ -68,6 +80,36 @@ async function waitForQuietHost(): Promise<void> {
   for (let minutes = 0; loadavg()[0] >= MAX_LOAD; minutes += 0.5) {
     if (minutes % 10 === 0) console.log(`Host load ${loadavg()[0].toFixed(1)} >= ${MAX_LOAD}: waiting before the next issue...`);
     await new Promise((resolve) => setTimeout(resolve, 30_000));
+  }
+}
+
+// Independent review by another model family (xreview: Codex, read-only) of the branch against
+// its issues. Runs on the host in a detached checkout; returns the report, or null when it failed.
+const XREVIEW = join(homedir(), ".claude/skills/xreview/xreview.sh");
+
+function runXreview(branch: string): string | null {
+  if (!existsSync(XREVIEW)) return null;
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  const issues = [...new Set([...git("log", "--format=%B", `${BASE}..${branch}`).matchAll(/Refs #(\d+)/g)].map((m) => m[1]))];
+  const dir = mkdtempSync(join(tmpdir(), "sandcastle-xreview-"));
+  const spec = join(dir, "spec.md");
+  writeFileSync(spec, issues.map((n) => execFileSync("gh", ["issue", "view", n, "--json", "number,title,body", "-q", '"# #" + (.number|tostring) + " " + .title + "\n\n" + .body'], { encoding: "utf8" })).join("\n\n"));
+  const checkout = join(dir, "checkout");
+  git("worktree", "add", "--detach", checkout, branch);
+  try {
+    const out = execFileSync("bash", [XREVIEW, BASE, ...(issues.length ? [spec] : [])], {
+      cwd: checkout,
+      encoding: "utf8",
+      timeout: 30 * 60_000,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return readFileSync(out.trim().split("\n").pop()!, "utf8");
+  } catch (error) {
+    console.log(`xreview did not run: ${String(error).split("\n")[0]}`);
+    return null;
+  } finally {
+    git("worktree", "remove", "--force", checkout);
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -145,7 +187,25 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     });
 
     console.log("\nReview complete.");
-    openDraftPr(branch);
+
+    // -----------------------------------------------------------------------
+    // Phase 3: Independent review (xreview) and triage
+    //
+    // Another model family reviews the branch against its issue; a third agent
+    // accepts and fixes, or rejects with a reason, every finding.
+    // -----------------------------------------------------------------------
+    const report = runXreview(branch);
+    if (report) {
+      await sandbox.run({
+        name: "xreview-fixer",
+        maxIterations: 1,
+        agent: sandcastle.claudeCode("claude-opus-5-5"),
+        promptFile: "./.sandcastle/xreview-fix-prompt.md",
+        // The report is untrusted text: defuse the prompt's shell-expansion syntax.
+        promptArgs: { BRANCH: branch, REPORT: report.replaceAll("!`", "! `") },
+      });
+    }
+    openDraftPr(branch, report ?? "xreview did not run (see the Sandcastle log); review this PR with xreview by hand.");
   } finally {
     await sandbox?.close();
     // Drop the branch when it holds no work: an empty backlog, or a run that failed before committing.
