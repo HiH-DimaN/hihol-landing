@@ -22,7 +22,7 @@
 |---------|-----|-----------|--------|
 | `/` | Аудит сайта по 152-ФЗ | `app/components/Compliance152Landing.tsx` (секции в `app/components/compliance/`), JSON-LD `app/components/HomeStructuredData.tsx` | `app/lib/complianceData.ts` (`PRICING`, `FAQ`, `SEO_152`) |
 | `/ai` | AI-автоматизация: решения, процесс, цены, FAQ | `app/components/AiSolutionsPage.tsx` (секции в `app/components/ai/`), JSON-LD `app/components/AiStructuredData.tsx` | `app/lib/aiData.ts` (`AI_PRICE_GROUPS`, `AI_FAQ`, `AI_SEO`) |
-| `/ai/faq` | Вопросы об AI-автоматизации: 46 вопросов в 8 темах | `app/components/AiFaqPage.tsx`, вопрос — `app/components/ai/AiFaqItem.tsx` | `app/lib/faqs.ts` (`faqTopics`) |
+| `/ai/faq` | Вопросы об AI-автоматизации: 46 вопросов в 8 темах | `app/components/AiFaqPage.tsx`, вопрос — `app/components/ai/AiFaqItem.tsx`, JSON-LD `app/components/AiFaqStructuredData.tsx` | `app/lib/faqs.ts` (`faqTopics`) |
 | `/ai-diagnostika` | Анкета AI-диагностики, шлёт заявку в `/api/leads` | `app/ai-diagnostika/page.tsx` + `app/components/AiDiagnosticForm.tsx` | `app/lib/aiIntakeData.ts`; API — `backend/` (FastAPI, см. `backend/README.md`) |
 | `/b2b-automation`, `/ai-assistant-business`, `/ai-crm`, `/telegram-mini-app`, `/voice-bot`, `/ai-for-experts`, `/avtomatizaciya-ucheta` | Нишевые лендинги | `app/components/NicheLandingPage.tsx` | `app/lib/nichePages.ts` (`nichePages`, `nichePageList`) |
 | `/skolko-stoit-ai-bot`, `/kak-vnedrit-rag`, `/telegram-mini-app-dlya-biznesa`, `/golosovoy-bot-dlya-vhodyaschih-zvonkov` | Гайды | `app/components/GuidePage.tsx` | `app/lib/guidePages.ts` (`guidePages`, `guidePageList`) |

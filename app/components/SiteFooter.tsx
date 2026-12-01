@@ -65,6 +65,7 @@ export default function SiteFooter({
           <a href={`mailto:${EMAIL}`} className={s.link}><ContactIcon type="email" />{EMAIL}</a>
           <Link href="/" className={s.link}>Проверка 152-ФЗ</Link>
           <Link href="/ai" className={s.link}>AI-решения</Link>
+          <Link href="/ai/faq" className={s.link}>FAQ</Link>
           <Link href={PRIVACY_HREF} className={s.privacy}>Политика обработки данных</Link>
         </div>
       </div>

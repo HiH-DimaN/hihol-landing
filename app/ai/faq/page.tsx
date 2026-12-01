@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import AiFaqPage from '../../components/AiFaqPage'
+import AiFaqStructuredData from '../../components/AiFaqStructuredData'
 import { AI_FAQ_SEO } from '../../lib/aiData'
 import { OG_IMAGE, TWITTER_IMAGE } from '../../lib/seo'
 import { SITE_NAME } from '../../lib/site'
@@ -26,5 +27,10 @@ export const metadata: Metadata = {
 }
 
 export default function Page() {
-  return <AiFaqPage />
+  return (
+    <>
+      <AiFaqStructuredData />
+      <AiFaqPage />
+    </>
+  )
 }

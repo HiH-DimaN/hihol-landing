@@ -92,3 +92,51 @@ test('/ai/faq ends with the same intake CTA as /ai', async () => {
   assert.ok(cta, 'missing the final CTA section #contacts-ai')
   assert.match(cta, /href="\/ai-diagnostika[^"]*"/, 'the final CTA must link to the intake form')
 })
+
+const jsonLd = (html) =>
+  [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(([, body]) => JSON.parse(body))
+    .flatMap((schema) => (Array.isArray(schema['@graph']) ? schema['@graph'] : [schema]))
+
+test('/ai links from its FAQ block to /ai/faq', async () => {
+  const html = await read('out/ai.html')
+  const faqBlock = html.match(/<section[^>]*id="faq-ai"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(faqBlock, 'missing the FAQ block #faq-ai on /ai')
+  assert.match(faqBlock, /<a[^>]*href="\/ai\/faq"[^>]*>Все вопросы →<\/a>/)
+})
+
+test('the shared footer links to /ai/faq as «FAQ» on built pages', async () => {
+  for (const page of ['out/index.html', 'out/ai.html', 'out/ai/faq.html', 'out/voice-bot.html', 'out/kak-vnedrit-rag.html']) {
+    const footer = (await read(page)).match(/<footer[^>]*>([\s\S]*?)<\/footer>/)?.[1]
+    assert.ok(footer, `${page}: no footer`)
+    assert.match(footer, /<a[^>]*href="\/ai\/faq"[^>]*>FAQ<\/a>/, `${page}: footer has no FAQ link`)
+  }
+})
+
+test('/ai/faq FAQPage JSON-LD lists exactly the visible questions, once each', async () => {
+  const html = await read('out/ai/faq.html')
+  const visible = sections(html).flatMap((s) => s.questions)
+  const faqPages = jsonLd(html).filter((schema) => schema['@type'] === 'FAQPage')
+  assert.equal(faqPages.length, 1, 'expected exactly one FAQPage schema')
+  const names = faqPages[0].mainEntity.map((entity) => entity.name)
+  assert.deepEqual(names, visible)
+  assert.equal(new Set(names).size, names.length, 'FAQPage questions must not repeat')
+  for (const entity of faqPages[0].mainEntity) assert.ok(entity.acceptedAnswer?.text?.length > 20, `${entity.name}: no answer`)
+})
+
+test('/ai/faq has a BreadcrumbList AI-решения → FAQ', async () => {
+  const crumbs = jsonLd(await read('out/ai/faq.html')).filter((schema) => schema['@type'] === 'BreadcrumbList')
+  assert.equal(crumbs.length, 1)
+  assert.deepEqual(
+    crumbs[0].itemListElement.map((item) => [item.position, item.item]),
+    [
+      [1, 'https://hihol.ru/ai'],
+      [2, 'https://hihol.ru/ai/faq'],
+    ],
+  )
+})
+
+test('sitemap lists /ai/faq', async () => {
+  const sitemap = await read('out/sitemap.xml')
+  assert.match(sitemap, /<loc>https:\/\/hihol\.ru\/ai\/faq<\/loc>/)
+})
