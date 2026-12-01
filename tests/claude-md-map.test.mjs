@@ -2,24 +2,24 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(new URL('..', import.meta.url).pathname)
+const root = fileURLToPath(new URL('../', import.meta.url))
 const doc = readFileSync(path.join(root, 'CLAUDE.md'), 'utf8')
 const siteMap = doc.split('## Карта сайта')[1]?.split('\n## ')[0] ?? ''
 
-function routes(dir = 'app', prefix = '') {
-  return readdirSync(path.join(root, dir), { withFileTypes: true })
+function pageRoutes(dir = 'app', route = '/') {
+  const own = existsSync(path.join(root, dir, 'page.tsx')) ? [route] : []
+  const nested = readdirSync(path.join(root, dir), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => {
-      const route = `${prefix}/${entry.name}`
-      const own = existsSync(path.join(root, dir, entry.name, 'page.tsx')) ? [route] : []
-      return [...own, ...routes(`${dir}/${entry.name}`, route)]
-    })
+    .flatMap((entry) => pageRoutes(`${dir}/${entry.name}`, path.posix.join(route, entry.name)))
+  return [...own, ...nested]
 }
 
 test('CLAUDE.md maps every route under app/', () => {
-  assert.ok(existsSync(path.join(root, 'app/page.tsx')))
-  for (const route of routes()) {
+  const routes = pageRoutes()
+  assert.ok(routes.includes('/'), 'app/page.tsx must exist')
+  for (const route of routes) {
     assert.ok(siteMap.includes(`\`${route}\``), `CLAUDE.md must mention route ${route}`)
   }
 })
