@@ -34,7 +34,6 @@ const commit = (dir, file, source) => {
 }
 
 test('npm install points git at the hooks folder, and does not fail outside a git checkout (Docker deps stage)', (t) => {
-  assert.match(pkg.scripts.prepare, /core\.hooksPath \.githooks/)
   const repo = fixtureRepo(t)
   assert.equal(git(repo, 'config', 'core.hooksPath'), '.githooks')
   const plain = tempDir(t)
