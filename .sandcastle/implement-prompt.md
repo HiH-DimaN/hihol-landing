@@ -38,14 +38,14 @@ Pick the highest-priority open issue that is not blocked by another open issue.
    - List files changed
    - Note any blockers for the next iteration
    - End with the line `Refs #<ID>`
-6. **Hand off** — comment on the issue with what was done and the branch `{{BRANCH}}`, then run `gh issue edit <ID> --remove-label Sandcastle --add-label ready-for-human`. The issue stays open: the pull request opened after review closes it on merge.
+6. **Hand off** — comment on the issue with what was done and the branch `{{BRANCH}}`, then run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label ready-for-human`. The issue stays open: the pull request opened after review closes it on merge.
 
 ## Rules
 
 - Work on **one issue per iteration**. Do not attempt multiple issues in a single iteration.
 - Hand off only after the fix is committed and its checks pass.
 - Do not leave commented-out code or TODO comments in committed code.
-- If you are blocked (missing context, failing tests you cannot fix, external dependency), leave a comment on the issue, run `gh issue edit <ID> --remove-label Sandcastle --add-label needs-info`, and move on.
+- If you are blocked (missing context, failing tests you cannot fix, external dependency), leave a comment on the issue, run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label needs-info`, and move on.
 
 # Done
 

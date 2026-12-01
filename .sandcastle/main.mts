@@ -78,6 +78,9 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     copyToWorktree,
   });
 
+  // Set when the implementer commits nothing, so the empty branch is dropped after close.
+  let empty = false;
+
   try {
     // -----------------------------------------------------------------------
     // Phase 1: Implement
@@ -104,6 +107,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       // No commits means the backlog is empty or every remaining issue is
       // blocked — there is nothing left to implement or review, so stop.
       console.log("Implementation agent made no commits. Stopping.");
+      empty = true;
       break;
     }
 
@@ -131,6 +135,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     openDraftPr(branch);
   } finally {
     await sandbox.close();
+    if (empty) execFileSync("git", ["branch", "-D", branch], { stdio: "ignore" });
   }
 }
 
