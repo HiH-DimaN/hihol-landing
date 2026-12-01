@@ -100,13 +100,16 @@ test('footer copy is route-aware and does not mix disclaimers', async () => {
 
 test('every built page ships a complete social card', async () => {
   const { readdir } = await import('node:fs/promises')
-  const pages = (await readdir(new URL('out/', root)))
-    // 404 and the Google Search Console verification stub are not content pages.
+  const pages = (await readdir(new URL('out/', root), { recursive: true }))
+    // 404, the Google Search Console verification stub and Next's internal
+    // `_next/` and `404/` outputs are not content pages.
     .filter(
       (name) =>
         name.endsWith('.html') &&
         name !== '404.html' &&
-        !name.startsWith('google'),
+        !name.startsWith('google') &&
+        !name.startsWith('_next/') &&
+        !name.startsWith('404/'),
     )
 
   assert.ok(pages.length >= 14, 'expected the full static export to be present')

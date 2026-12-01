@@ -5,6 +5,13 @@ export const AI_SEO = {
   canonical: 'https://hihol.ru/ai',
 }
 
+export const AI_FAQ_SEO = {
+  title: 'Вопросы об AI-автоматизации: цены, договор, RAG, CRM — HIHOL',
+  description:
+    'Ответы на вопросы перед заказом AI-автоматизации: стоимость и оплата, договор и поддержка, AI-ассистенты и RAG, CRM, Telegram Mini App, голосовые боты, защита данных.',
+  canonical: 'https://hihol.ru/ai/faq',
+}
+
 export const AI_NAV = [
   { label: 'Решения', href: '#solutions' },
   { label: 'Процесс', href: '#process' },
