@@ -5,8 +5,10 @@ import { currentTopicSlug } from '../../lib/faqToc'
 
 type TocTopic = { slug: string; label: string; count: number }
 
-// Reading line in px from the viewport top: a bit below the 96px anchor offset (scroll-mt-24).
-const READING_LINE = 120
+// The reading line sits this far below a section's anchor offset (its scroll-margin-top),
+// so a topic opened from its TOC link is current right away at any font size.
+const LINE_SLACK = 24
+const DESKTOP = '(min-width: 1024px)'
 
 // Desktop table of contents. Server-rendered as plain anchors; once hydrated it
 // marks the topic currently being read with aria-current.
@@ -17,21 +19,36 @@ export default function AiFaqToc({ topics }: { topics: TocTopic[] }) {
     let frame = 0
     const update = () => {
       frame = 0
-      const positions = topics.flatMap(({ slug }) => {
+      const sections = topics.flatMap(({ slug }) => {
         const section = document.getElementById(slug)
-        return section ? [{ slug, top: section.getBoundingClientRect().top }] : []
+        return section ? [{ slug, section }] : []
       })
+      if (sections.length === 0) return
+      const line = parseFloat(getComputedStyle(sections[0].section).scrollMarginTop) + LINE_SLACK
+      const positions = sections.map(({ slug, section }) => ({ slug, top: section.getBoundingClientRect().top }))
       const root = document.documentElement
       const atBottom = window.innerHeight + window.scrollY >= root.scrollHeight - 2
-      setCurrent(currentTopicSlug(positions, READING_LINE, atBottom))
+      setCurrent(currentTopicSlug(positions, line, atBottom))
     }
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(update)
     }
-    update()
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
+    // The TOC only shows on desktop: measure sections only while it is visible.
+    const desktop = window.matchMedia(DESKTOP)
+    const listen = () => {
+      if (desktop.matches) {
+        update()
+        window.addEventListener('scroll', schedule, { passive: true })
+        window.addEventListener('resize', schedule)
+      } else {
+        window.removeEventListener('scroll', schedule)
+        window.removeEventListener('resize', schedule)
+      }
+    }
+    listen()
+    desktop.addEventListener('change', listen)
     return () => {
+      desktop.removeEventListener('change', listen)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       if (frame) window.cancelAnimationFrame(frame)
