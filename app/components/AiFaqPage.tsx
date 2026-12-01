@@ -61,6 +61,20 @@ export default function AiFaqPage() {
                     <AiFaqItem key={item.q} item={item} />
                   ))}
                 </div>
+                {topic.seeAlso && (
+                  <p className="mt-4 text-[var(--text-muted)]">
+                    {topic.seeAlso.lead}{' '}
+                    {topic.seeAlso.topics.map((link, i) => (
+                      <span key={link.slug}>
+                        {i > 0 && ' и '}
+                        <a href={`#${link.slug}`} className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
+                          {link.label}
+                        </a>
+                      </span>
+                    ))}
+                    .
+                  </p>
+                )}
               </section>
             ))}
           </div>
