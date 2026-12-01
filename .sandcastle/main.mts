@@ -22,6 +22,7 @@
 //   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
 
 import { execFileSync } from "node:child_process";
+import { availableParallelism, loadavg } from "node:os";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 
@@ -59,6 +60,17 @@ function openDraftPr(branch: string): void {
   execFileSync("gh", ["pr", "create", "--draft", "--base", BASE, "--head", branch, "--title", title, "--body", body], { stdio: "inherit" });
 }
 
+// Each iteration builds and tests inside the sandbox. On a host other sessions already saturate,
+// that stalls the agent into an idle timeout, so wait until the 1-minute load drops below this.
+const MAX_LOAD = Number(process.env.SANDCASTLE_MAX_LOAD ?? availableParallelism() * 2);
+
+async function waitForQuietHost(): Promise<void> {
+  for (let minutes = 0; loadavg()[0] >= MAX_LOAD; minutes += 0.5) {
+    if (minutes % 10 === 0) console.log(`Host load ${loadavg()[0].toFixed(1)} >= ${MAX_LOAD}: waiting before the next issue...`);
+    await new Promise((resolve) => setTimeout(resolve, 30_000));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
@@ -66,22 +78,24 @@ function openDraftPr(branch: string): void {
 for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
+  await waitForQuietHost();
+
   // Generate a unique branch name for this iteration.
   const branch = `sandcastle/sequential-reviewer/${Date.now()}`;
 
-  // Create a single sandbox that both the implementer and reviewer share.
-  // This gives both agents a real, named branch that persists across phases.
-  const sandbox = await sandcastle.createSandbox({
-    branch,
-    sandbox: bwrap(),
-    hooks,
-    copyToWorktree,
-  });
-
-  // Set when the implementer commits nothing, so the empty branch is dropped after close.
-  let empty = false;
-
+  let sandbox: Awaited<ReturnType<typeof sandcastle.createSandbox>> | undefined;
   try {
+    // Create a single sandbox that both the implementer and reviewer share.
+    // This gives both agents a real, named branch that persists across phases.
+    sandbox = await sandcastle.createSandbox({
+      branch,
+      sandbox: bwrap(),
+      hooks,
+      copyToWorktree,
+      // Other repos' test suites can load the host; a cold copy of node_modules then takes minutes.
+      timeouts: { copyToWorktreeMs: 600_000 },
+    });
+
     // -----------------------------------------------------------------------
     // Phase 1: Implement
     //
@@ -107,7 +121,6 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       // No commits means the backlog is empty or every remaining issue is
       // blocked — there is nothing left to implement or review, so stop.
       console.log("Implementation agent made no commits. Stopping.");
-      empty = true;
       break;
     }
 
@@ -134,8 +147,13 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     console.log("\nReview complete.");
     openDraftPr(branch);
   } finally {
-    await sandbox.close();
-    if (empty) execFileSync("git", ["branch", "-D", branch], { stdio: "ignore" });
+    await sandbox?.close();
+    // Drop the branch when it holds no work: an empty backlog, or a run that failed before committing.
+    // A missing branch (sandbox setup failed first) has nothing to drop.
+    try {
+      const ahead = execFileSync("git", ["rev-list", "--count", `${BASE}..${branch}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      if (ahead === "0") execFileSync("git", ["branch", "-D", branch], { stdio: "ignore" });
+    } catch {}
   }
 }
 
