@@ -93,13 +93,21 @@ test('/ai/faq ends with the same intake CTA as /ai', async () => {
   assert.match(cta, /href="\/ai-diagnostika[^"]*"/, 'the final CTA must link to the intake form')
 })
 
-const PRICE = /(?:от\s+\d+|\d+\s*[–-]\s*\d+)\s+тыс\.\s*₽/g
-const prices = (s) => [...s.replace(/\s+/g, ' ').matchAll(PRICE)].map(([p]) => p.replace(/\s*[–-]\s*/, '–'))
+const PRICE = /(?:от\s+\d+|\d+\s*[–-]\s*\d+)\s+тыс\.\s*₽/gi
+const prices = (s) =>
+  [...s.replace(/\s+/g, ' ').matchAll(PRICE)].map(([p]) => p.toLowerCase().replace(/\s*[–-]\s*/, '–'))
 
-test('/ai/faq answers quote only prices shown on /ai', async () => {
-  const aiVisible = text((await read('out/ai.html')).replace(/<script[\s\S]*?<\/script>/g, ''))
-  const aiPrices = new Set(prices(aiVisible))
-  assert.ok(aiPrices.size > 0, 'no prices found on /ai')
+test('/ai/faq answers quote only prices from the offer cards on /ai', async () => {
+  // The reference is the price cards (#solutions, #pricing-ai), not the whole page:
+  // the short FAQ on /ai could otherwise vouch for a stale price.
+  const ai = await read('out/ai.html')
+  const cards = ['solutions', 'pricing-ai'].map((id) => {
+    const body = ai.match(new RegExp(`<section[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)<\\/section>`))?.[1]
+    assert.ok(body, `missing section #${id} on /ai`)
+    return text(body)
+  })
+  const aiPrices = new Set(prices(cards.join(' ')))
+  assert.ok(aiPrices.size > 0, 'no prices found in the /ai offer cards')
 
   const found = sections(await read('out/ai/faq.html'))
   const ceny = found.find((s) => s.id === 'ceny')
