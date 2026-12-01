@@ -23,6 +23,7 @@ export function AiFaq() {
       <div className="mt-8 grid gap-3 lg:grid-cols-2 lg:items-start">
         {AI_FAQ.map((item) => <AiFaqItem key={item.q} item={item} />)}
       </div>
+      <Link href="/ai/faq" className="mt-6 inline-flex font-semibold text-[var(--accent-text)] underline underline-offset-4">Все вопросы →</Link>
     </section>
   )
 }

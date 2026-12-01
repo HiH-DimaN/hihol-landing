@@ -137,3 +137,63 @@ test('/ai/faq prices topic points to the Mini App and voice bot price questions'
   assert.match(outsideAnswers, /href="#mini-app"/, 'ceny: no link to #mini-app')
   assert.match(outsideAnswers, /href="#golos"/, 'ceny: no link to #golos')
 })
+
+const jsonLd = (html) =>
+  [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(([, body]) => JSON.parse(body))
+    .flatMap((schema) => (Array.isArray(schema['@graph']) ? schema['@graph'] : [schema]))
+
+test('/ai links from its FAQ block to /ai/faq', async () => {
+  const html = await read('out/ai.html')
+  const faqBlock = html.match(/<section[^>]*id="faq-ai"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(faqBlock, 'missing the FAQ block #faq-ai on /ai')
+  assert.match(faqBlock, /<a[^>]*href="\/ai\/faq"[^>]*>Все вопросы →<\/a>/)
+})
+
+const contentPages = async () => {
+  const { readdir } = await import('node:fs/promises')
+  return (await readdir(new URL('out/', root), { recursive: true }))
+    .filter((name) => name.endsWith('.html') && name !== '404.html' && !name.startsWith('_next/') && !name.startsWith('404/') && !/^google[0-9a-f]+\.html$/.test(name))
+    .map((name) => `out/${name}`)
+}
+
+test('the shared footer links to /ai/faq as «FAQ» on every content page', async () => {
+  const pages = await contentPages()
+  assert.ok(pages.length > 10, `expected the whole export, got ${pages.length} pages`)
+  for (const page of pages) {
+    const footer = (await read(page)).match(/<footer[^>]*>([\s\S]*?)<\/footer>/)?.[1]
+    assert.ok(footer, `${page}: no footer`)
+    assert.match(footer, /<a[^>]*href="\/ai\/faq"[^>]*>FAQ<\/a>/, `${page}: footer has no FAQ link`)
+  }
+})
+
+test('/ai/faq FAQPage JSON-LD lists exactly the visible questions, once each', async () => {
+  const html = await read('out/ai/faq.html')
+  const visible = sections(html).flatMap((s) => s.questions)
+  const faqPages = jsonLd(html).filter((schema) => schema['@type'] === 'FAQPage')
+  assert.equal(faqPages.length, 1, 'expected exactly one FAQPage schema')
+  const names = faqPages[0].mainEntity.map((entity) => entity.name)
+  assert.deepEqual(names, visible)
+  assert.equal(new Set(names).size, names.length, 'FAQPage questions must not repeat')
+  // Each schema answer is the one shown under the same question.
+  const squash = (s) => s.replace(/\s+/g, ' ').trim()
+  const shown = sections(html).flatMap((s) => s.questions.map((q, i) => [q, squash(s.answers[i])]))
+  assert.deepEqual(faqPages[0].mainEntity.map((e) => [e.name, squash(e.acceptedAnswer?.text ?? '')]), shown)
+})
+
+test('/ai/faq has a BreadcrumbList AI-решения → FAQ', async () => {
+  const crumbs = jsonLd(await read('out/ai/faq.html')).filter((schema) => schema['@type'] === 'BreadcrumbList')
+  assert.equal(crumbs.length, 1)
+  assert.deepEqual(
+    crumbs[0].itemListElement.map((item) => [item.position, item.name, item.item]),
+    [
+      [1, 'AI-решения', 'https://hihol.ru/ai'],
+      [2, 'FAQ', 'https://hihol.ru/ai/faq'],
+    ],
+  )
+})
+
+test('sitemap lists /ai/faq', async () => {
+  const sitemap = await read('out/sitemap.xml')
+  assert.match(sitemap, /<loc>https:\/\/hihol\.ru\/ai\/faq<\/loc>/)
+})
