@@ -42,21 +42,22 @@ export default function AiFaqToc({ topics }: { topics: TocTopic[] }) {
     <nav aria-label="Оглавление" className="hidden lg:block">
       <div className="sticky top-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Темы</p>
-        {topics.map((topic) => (
-          <a
-            key={topic.slug}
-            href={`#${topic.slug}`}
-            aria-current={current === topic.slug ? 'location' : undefined}
-            className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-2)] ${
-              current === topic.slug
-                ? 'bg-[var(--surface-2)] font-semibold text-[var(--accent-text)]'
-                : 'text-[var(--text)]'
-            }`}
-          >
-            <span>{topic.label}</span>
-            <span className="text-[var(--text-muted)]">{topic.count}</span>
-          </a>
-        ))}
+        {topics.map((topic) => {
+          const isCurrent = current === topic.slug
+          return (
+            <a
+              key={topic.slug}
+              href={`#${topic.slug}`}
+              aria-current={isCurrent ? 'location' : undefined}
+              className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-2)] ${
+                isCurrent ? 'bg-[var(--surface-2)] font-semibold text-[var(--accent-text)]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span>{topic.label}</span>
+              <span className="text-[var(--text-muted)]">{topic.count}</span>
+            </a>
+          )
+        })}
       </div>
     </nav>
   )
