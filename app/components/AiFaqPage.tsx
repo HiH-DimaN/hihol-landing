@@ -64,11 +64,11 @@ export default function AiFaqPage() {
                 {topic.seeAlso && (
                   <p className="mt-4 text-[var(--text-muted)]">
                     {topic.seeAlso.lead}{' '}
-                    {topic.seeAlso.slugs.map((slug, i) => (
-                      <span key={slug}>
+                    {topic.seeAlso.topics.map((link, i) => (
+                      <span key={link.slug}>
                         {i > 0 && ' и '}
-                        <a href={`#${slug}`} className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
-                          {faqTopics.find((t) => t.slug === slug)?.label}
+                        <a href={`#${link.slug}`} className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
+                          {link.label}
                         </a>
                       </span>
                     ))}

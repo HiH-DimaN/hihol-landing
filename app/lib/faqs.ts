@@ -207,14 +207,16 @@ export const homeFaqs = faqs.slice(0, 10)
 
 // `seeAlso`: a line at the end of the topic linking other topics, so a reader
 // finds questions that live elsewhere without repeating them here.
-export type FaqSeeAlso = { lead: string; slugs: string[] }
+type FaqSeeAlsoSlugs = { lead: string; slugs: string[] }
+export type FaqTopicLink = { slug: string; label: string }
+export type FaqSeeAlso = { lead: string; topics: FaqTopicLink[] }
 export type FaqTopic = { slug: string; label: string; items: Faq[]; seeAlso?: FaqSeeAlso }
 
 // Topics of /ai/faq. Questions are referenced by their exact text so the
 // answers stay in `faqs` above; a renamed question fails the build here.
 // Left out on purpose: the retired «AI-ассистент Start / Plus / Pro» tariff
 // questions and «Кому принадлежит код?», which already sits in the /ai FAQ.
-const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[]; seeAlso?: FaqSeeAlso }[] = [
+const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[]; seeAlso?: FaqSeeAlsoSlugs }[] = [
   {
     slug: 'ceny',
     label: 'Цены и оплата',
@@ -318,15 +320,17 @@ function findFaq(question: string): Faq {
   return faq
 }
 
+function findTopicLink(slug: string): FaqTopicLink {
+  const topic = FAQ_TOPIC_QUESTIONS.find((item) => item.slug === slug)
+  if (!topic) throw new Error(`FAQ topic links a missing topic: ${slug}`)
+  return { slug: topic.slug, label: topic.label }
+}
+
 export const faqTopics: FaqTopic[] = FAQ_TOPIC_QUESTIONS.map(({ slug, label, questions, seeAlso }) => ({
   slug,
   label,
   items: questions.map(findFaq),
-  seeAlso,
+  seeAlso: seeAlso && { lead: seeAlso.lead, topics: seeAlso.slugs.map(findTopicLink) },
 }))
-
-for (const slug of faqTopics.flatMap((topic) => topic.seeAlso?.slugs ?? [])) {
-  if (!faqTopics.some((topic) => topic.slug === slug)) throw new Error(`FAQ topic links a missing topic: ${slug}`)
-}
 
 export const faqTopicsTotal = faqTopics.reduce((sum, topic) => sum + topic.items.length, 0)
