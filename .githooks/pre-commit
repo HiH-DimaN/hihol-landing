@@ -1,43 +1,10 @@
 #!/bin/sh
-# Быстрые проверки до коммита: ESLint по изменённым файлам и tsc, если среди них есть TypeScript.
-# Полные тесты и сборка — в CI. Обход: git commit --no-verify.
+# Быстрые проверки до коммита: ESLint по подготовленным (staged) файлам и tsc, если среди них есть TypeScript.
+# Логика — в .githooks/pre-commit.mjs. Полные тесты и сборка — в CI. Обход: git commit --no-verify.
 # Включается сам при npm install / npm ci (скрипт prepare ставит core.hooksPath=.githooks).
-
-# Те же папки, что проверяет `npm run lint` (next lint).
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- \
-  'app/*' 'pages/*' 'components/*' 'lib/*' 'src/*' | grep -E '\.(js|jsx|ts|tsx|mjs|cjs)$')
-[ -z "$staged" ] && exit 0
 
 if [ ! -x node_modules/.bin/eslint ]; then
   echo "pre-commit: нет node_modules — выполните npm ci (или коммитьте с --no-verify)." >&2
   exit 1
 fi
-
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-
-# ESLint и tsc идут параллельно, чтобы уложиться в бюджет.
-echo "$staged" | tr '\n' '\0' | xargs -0 node_modules/.bin/eslint --cache --cache-location node_modules/.cache/eslint-pre-commit >"$tmp/lint" 2>&1 &
-lint_pid=$!
-tsc_pid=
-if echo "$staged" | grep -qE '\.tsx?$'; then
-  node_modules/.bin/tsc --noEmit -p . >"$tmp/tsc" 2>&1 &
-  tsc_pid=$!
-fi
-
-failed=0
-if ! wait $lint_pid; then
-  echo "pre-commit: ESLint нашёл ошибки в изменённых файлах:" >&2
-  cat "$tmp/lint" >&2
-  failed=1
-fi
-if [ -n "$tsc_pid" ] && ! wait $tsc_pid; then
-  echo "pre-commit: проверка типов (tsc --noEmit) не прошла:" >&2
-  cat "$tmp/tsc" >&2
-  failed=1
-fi
-
-if [ $failed -ne 0 ]; then
-  echo "pre-commit: коммит отклонён. Исправьте ошибки выше или, если нужно, git commit --no-verify." >&2
-fi
-exit $failed
+exec node .githooks/pre-commit.mjs
