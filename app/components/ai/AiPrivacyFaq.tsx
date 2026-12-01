@@ -3,6 +3,7 @@ import { AI_FAQ } from '../../lib/aiData'
 import { aiIntakeHref } from '../../lib/aiIntakeData'
 import { TELEGRAM_URL } from '../../lib/site'
 import TrackedLink from '../TrackedLink'
+import AiFaqItem from './AiFaqItem'
 import AiSectionHeading from './AiSectionHeading'
 
 export function AiPrivacyBridge() {
@@ -20,7 +21,7 @@ export function AiFaq() {
     <section id="faq-ai" className="mx-auto max-w-[1120px] px-4 pb-16 sm:px-6 sm:pb-20">
       <AiSectionHeading eyebrow="FAQ" title="Вопросы до старта" />
       <div className="mt-8 grid gap-3 lg:grid-cols-2 lg:items-start">
-        {AI_FAQ.map((item) => <details key={item.q} className="group rounded-xl border border-[var(--border)] bg-[var(--surface)]"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden"><span>{item.q}</span><span className="text-2xl text-[var(--accent-text)] transition group-open:rotate-45">+</span></summary><div className="border-t border-[var(--border)] px-5 pb-5 pt-4 leading-relaxed text-[var(--text-muted)]">{item.a}</div></details>)}
+        {AI_FAQ.map((item) => <AiFaqItem key={item.q} item={item} />)}
       </div>
     </section>
   )

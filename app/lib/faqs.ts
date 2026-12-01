@@ -204,3 +204,120 @@ export const faqs: Faq[] = [
 ]
 
 export const homeFaqs = faqs.slice(0, 10)
+
+export type FaqTopic = { slug: string; label: string; items: Faq[] }
+
+// Topics of /ai/faq. Questions are referenced by their exact text so the
+// answers stay in `faqs` above; a renamed question fails the build here.
+// Left out on purpose: the retired «AI-ассистент Start / Plus / Pro» tariff
+// questions and «Кому принадлежит код?», which already sits in the /ai FAQ.
+const FAQ_TOPIC_QUESTIONS: { slug: string; label: string; questions: string[] }[] = [
+  {
+    slug: 'ceny',
+    label: 'Цены и оплата',
+    questions: [
+      'Сколько стоит AI-автоматизация бизнес-процессов под ключ?',
+      'Как проходит оплата?',
+      'Почему такая цена?',
+      'Сколько стоит AI-бот для бизнеса в 2026 году?',
+      'Есть ли гарантия окупаемости?',
+    ],
+  },
+  {
+    slug: 'dogovor',
+    label: 'Договор, код и поддержка',
+    questions: [
+      'Что если результат не подойдёт?',
+      'Есть ли договор?',
+      'Что если через полгода нужны доработки?',
+      'Будет ли документация после проекта?',
+      'Кто поддерживает решение после запуска?',
+    ],
+  },
+  {
+    slug: 'ai-rag',
+    label: 'AI-ассистенты и RAG',
+    questions: [
+      'Чем AI-бот отличается от обычного чат-бота?',
+      'Что такое AI-ассистент по базе знаний?',
+      'Можно ли подключить AI-ассистента к сайту?',
+      'Можно ли подключить AI-ассистента к Telegram?',
+      'Что такое RAG простыми словами?',
+      'Когда бизнесу нужен RAG?',
+      'Какие документы можно загрузить в RAG?',
+      'Как проверяется качество RAG-ответов?',
+      'Что если AI-бот ошибётся?',
+      'Можно ли запретить AI-боту придумывать ответы?',
+      'Как внедрить RAG в компании?',
+      'Сколько длится внедрение RAG?',
+      'Можно ли обновлять базу знаний без разработчика?',
+    ],
+  },
+  {
+    slug: 'crm',
+    label: 'CRM и автоматизация',
+    questions: [
+      'Можно ли подключить AI-бота к amoCRM или Bitrix24?',
+      'Какие CRM можно интегрировать?',
+      'Что можно автоматизировать в CRM?',
+      'Нужен ли n8n для автоматизации?',
+      'Можно ли автоматизировать документы?',
+      'Можно ли сделать парсинг данных?',
+    ],
+  },
+  {
+    slug: 'mini-app',
+    label: 'Telegram Mini App',
+    questions: [
+      'Что такое Telegram Mini App?',
+      'Когда нужен Telegram Mini App, а не обычный бот?',
+      'Сколько стоит Telegram Mini App для бизнеса?',
+      'Можно ли добавить оплату в Telegram Mini App?',
+    ],
+  },
+  {
+    slug: 'golos',
+    label: 'Голосовые боты',
+    questions: [
+      'Что такое голосовой AI-бот?',
+      'Сколько стоит голосовой бот для входящих звонков?',
+      'Можно ли подключить голосового бота к телефонии?',
+      'Голосовой бот заменит операторов?',
+    ],
+  },
+  {
+    slug: 'dannye',
+    label: 'Данные и безопасность',
+    questions: [
+      'Можно ли работать без доступа к боевой CRM?',
+      'Как защищаются данные клиентов?',
+      'Можно ли подписать NDA?',
+      'Какие риски есть у AI-внедрения?',
+    ],
+  },
+  {
+    slug: 'start',
+    label: 'Старт проекта',
+    questions: [
+      'Работаете один или с командой?',
+      'Могу ли я видеть прогресс?',
+      'Можно ли начать с небольшого этапа?',
+      'Как быстро можно запустить первый пилот?',
+      'Что нужно от клиента для старта?',
+    ],
+  },
+]
+
+function findFaq(question: string): Faq {
+  const faq = faqs.find((item) => item.q === question)
+  if (!faq) throw new Error(`FAQ topic references a missing question: ${question}`)
+  return faq
+}
+
+export const faqTopics: FaqTopic[] = FAQ_TOPIC_QUESTIONS.map(({ slug, label, questions }) => ({
+  slug,
+  label,
+  items: questions.map(findFaq),
+}))
+
+export const faqTopicsTotal = faqTopics.reduce((sum, topic) => sum + topic.items.length, 0)
