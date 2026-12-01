@@ -1,0 +1,10 @@
+#!/bin/sh
+# Быстрые проверки до коммита: ESLint по подготовленным (staged) файлам и tsc, если среди них есть TypeScript.
+# Логика — в .githooks/pre-commit.mjs. Полные тесты и сборка — в CI. Обход: git commit --no-verify.
+# Включается сам при npm install / npm ci (скрипт prepare ставит core.hooksPath=.githooks).
+
+if [ ! -x node_modules/.bin/eslint ]; then
+  echo "pre-commit: нет node_modules — выполните npm ci (или коммитьте с --no-verify)." >&2
+  exit 1
+fi
+exec node .githooks/pre-commit.mjs
