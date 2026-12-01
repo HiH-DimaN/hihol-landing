@@ -27,12 +27,12 @@
 | `/skolko-stoit-ai-bot`, `/kak-vnedrit-rag`, `/telegram-mini-app-dlya-biznesa`, `/golosovoy-bot-dlya-vhodyaschih-zvonkov` | Гайды | `app/components/GuidePage.tsx` | `app/lib/guidePages.ts` (`guidePages`, `guidePageList`) |
 | `/politika-obrabotki-personalnyh-dannyh` | Политика ПДн | `app/components/PrivacyPolicy.tsx` | `app/lib/site.ts` |
 
-Каждый `page.tsx` маршрута — тонкая обёртка: metadata + компонент из таблицы.
+`page.tsx` маршрута обычно задаёт только metadata и рендерит компонент из таблицы. Исключение — `/ai-diagnostika`: заголовок, вводный текст и JSON-LD анкеты лежат в самом `app/ai-diagnostika/page.tsx`.
 
 Общее:
 
 - Контакты, имя сайта, даты публикации/изменения — `app/lib/site.ts`.
-- SEO-хелперы и OG/Twitter-картинки — `app/lib/seo.ts`; картинки `app/opengraph-image.tsx`, `app/twitter-image.tsx`; `app/sitemap.ts` (собирает ниши и гайды из списков выше), `app/robots.ts`, `public/llms.txt`.
+- SEO-хелперы и OG/Twitter-картинки — `app/lib/seo.ts`; картинки `app/opengraph-image.tsx`, `app/twitter-image.tsx`, иконки `app/icon.tsx` (`/icon`), `app/apple-icon.tsx` (`/apple-icon`); `app/sitemap.ts` (собирает ниши и гайды из списков выше), `app/robots.ts`, `public/llms.txt`.
 - Цены: 152-ФЗ — `PRICING` в `app/lib/complianceData.ts`; AI — `AI_PRICE_GROUPS` в `app/lib/aiData.ts`; ниши и гайды держат свои строки цен в своих модулях.
 - FAQ: `FAQ` (`/`), `AI_FAQ` (`/ai`), поле `faq` у ниш и гайдов; тип `Faq` — `app/lib/faqs.ts`.
 - Общий layout, Метрика и cookie-баннер — `app/layout.tsx`, `app/components/YandexMetrika.tsx`, `app/components/CookieConsent.tsx`; глобальный JSON-LD — `app/components/StructuredData.tsx`; футер — `app/components/SiteFooter.tsx`; шапка AI-страниц — `app/components/ai/AiHeader.tsx`.

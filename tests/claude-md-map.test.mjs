@@ -16,18 +16,31 @@ function pageRoutes(dir = 'app', route = '/') {
   return [...own, ...nested]
 }
 
-test('CLAUDE.md maps every route under app/', () => {
-  const routes = pageRoutes()
-  assert.ok(routes.includes('/'), 'app/page.tsx must exist')
-  for (const route of routes) {
-    assert.ok(siteMap.includes(`\`${route}\``), `CLAUDE.md must mention route ${route}`)
+// Rows of the site-map table: route cell, description, component cell, data cell.
+const rows = siteMap
+  .split('\n')
+  .filter((line) => line.startsWith('| `'))
+  .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
+const filePaths = (cell) => [...cell.matchAll(/`((?:app|tests|backend|public|docs|deploy)\/[^`*\s]+)`/g)].map((m) => m[1])
+
+test('the site-map table lists exactly the routes under app/', () => {
+  const mapped = rows.flatMap(([routeCell]) => [...routeCell.matchAll(/`(\/[^`]*)`/g)].map((m) => m[1]))
+  assert.deepEqual([...mapped].sort(), pageRoutes().sort())
+})
+
+test('every site-map row points to an existing component and data module', () => {
+  assert.ok(rows.length > 0, 'site-map table not found')
+  for (const [route, , component, data] of rows) {
+    for (const [name, cell] of [['component', component], ['data', data]]) {
+      const paths = filePaths(cell ?? '')
+      assert.ok(paths.length > 0, `${route}: ${name} cell names no file`)
+      for (const p of paths) assert.ok(existsSync(path.join(root, p)), `${route}: missing path ${p}`)
+    }
   }
 })
 
-test('every file path CLAUDE.md points to exists', () => {
-  const paths = [...siteMap.matchAll(/`((?:app|tests|backend|public|docs|deploy)\/[^`*\s]+)`/g)].map((m) => m[1])
-  assert.ok(paths.length > 10, 'CLAUDE.md should point to concrete files')
-  for (const p of paths) {
+test('every file path in the site map exists', () => {
+  for (const p of filePaths(siteMap)) {
     assert.ok(existsSync(path.join(root, p)), `CLAUDE.md points to missing path ${p}`)
   }
 })
