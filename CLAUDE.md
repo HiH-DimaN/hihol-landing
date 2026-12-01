@@ -14,21 +14,30 @@
 
 > Этот проект **отступает** от глобального стека (Vue/Vite) из `~/projects/.claude/CLAUDE.md`. Стек зафиксирован пользователем явно в первой сессии 2026-04-20. Не переключать без явной просьбы.
 
-## Структура
+## Карта сайта
 
-```
-app/
-  layout.tsx               root layout, Inter, bg-slate-950
-  page.tsx                 главная, рендерит HeroSection
-  globals.css              @tailwind base/components/utilities
-  components/
-    HeroSection.tsx        hero: H1 + подзаголовок + cyan CTA
-tailwind.config.ts
-next.config.js
-postcss.config.js
-tsconfig.json
-package.json
-```
+Статический экспорт (`out/`). Указатели на код, детали — в самих файлах.
+
+| Маршрут | Что | Компонент | Данные |
+|---------|-----|-----------|--------|
+| `/` | Аудит сайта по 152-ФЗ | `app/components/Compliance152Landing.tsx` (секции в `app/components/compliance/`), JSON-LD `app/components/HomeStructuredData.tsx` | `app/lib/complianceData.ts` (`PRICING`, `FAQ`, `SEO_152`) |
+| `/ai` | AI-автоматизация: решения, процесс, цены, FAQ | `app/components/AiSolutionsPage.tsx` (секции в `app/components/ai/`), JSON-LD `app/components/AiStructuredData.tsx` | `app/lib/aiData.ts` (`AI_PRICE_GROUPS`, `AI_FAQ`, `AI_SEO`) |
+| `/ai-diagnostika` | Анкета AI-диагностики, шлёт заявку в `/api/leads` | `app/ai-diagnostika/page.tsx` + `app/components/AiDiagnosticForm.tsx` | `app/lib/aiIntakeData.ts`; API — `backend/` (FastAPI, см. `backend/README.md`) |
+| `/b2b-automation`, `/ai-assistant-business`, `/ai-crm`, `/telegram-mini-app`, `/voice-bot`, `/ai-for-experts`, `/avtomatizaciya-ucheta` | Нишевые лендинги | `app/components/NicheLandingPage.tsx` | `app/lib/nichePages.ts` (`nichePages`, `nichePageList`) |
+| `/skolko-stoit-ai-bot`, `/kak-vnedrit-rag`, `/telegram-mini-app-dlya-biznesa`, `/golosovoy-bot-dlya-vhodyaschih-zvonkov` | Гайды | `app/components/GuidePage.tsx` | `app/lib/guidePages.ts` (`guidePages`, `guidePageList`) |
+| `/politika-obrabotki-personalnyh-dannyh` | Политика ПДн | `app/components/PrivacyPolicy.tsx` | `app/lib/site.ts` |
+
+Каждый `page.tsx` маршрута — тонкая обёртка: metadata + компонент из таблицы.
+
+Общее:
+
+- Контакты, имя сайта, даты публикации/изменения — `app/lib/site.ts`.
+- SEO-хелперы и OG/Twitter-картинки — `app/lib/seo.ts`; картинки `app/opengraph-image.tsx`, `app/twitter-image.tsx`; `app/sitemap.ts` (собирает ниши и гайды из списков выше), `app/robots.ts`, `public/llms.txt`.
+- Цены: 152-ФЗ — `PRICING` в `app/lib/complianceData.ts`; AI — `AI_PRICE_GROUPS` в `app/lib/aiData.ts`; ниши и гайды держат свои строки цен в своих модулях.
+- FAQ: `FAQ` (`/`), `AI_FAQ` (`/ai`), поле `faq` у ниш и гайдов; тип `Faq` — `app/lib/faqs.ts`.
+- Общий layout, Метрика и cookie-баннер — `app/layout.tsx`, `app/components/YandexMetrika.tsx`, `app/components/CookieConsent.tsx`; глобальный JSON-LD — `app/components/StructuredData.tsx`; футер — `app/components/SiteFooter.tsx`; шапка AI-страниц — `app/components/ai/AiHeader.tsx`.
+
+Тесты, читающие собранный `out/` (сначала `npm run build`): `tests/legacy-pages-refactor.test.mjs`, `tests/seo-consistency.test.mjs`. Браузерные проверки (`tests/ai-browser-check.cjs`, `tests/ai-intake-browser-check.cjs`, `tests/browser-check.cjs`) ходят на `TARGET_URL` (по умолчанию dev-сервер на 3100); `tests/static-server.cjs` умеет отдавать `out/` локально. Карту сверяет с `app/` тест `tests/claude-md-map.test.mjs`.
 
 ## Правила
 
@@ -50,21 +59,6 @@ Rollback), какие логи снимать при рецидиве, мони�
 ## Security note
 
 `next@14.2.35` — последний патч линейки 14.2.x. Фиксирует critical CVE из 14.2.15 (security-update-2025-12-11). Остаётся 1 high severity advisory (DoS via image optimizer / HTTP smuggling / RSC deserialization), пофикшен только в `next@16.2.4` — миграция на Next.js 16 отложена по явному решению пользователя оставаться на линейке 14.
-
-## Статус реализации
-
-| Шаг | Что | Статус |
-|-----|-----|--------|
-| 0 | Scaffold (Next 14 + TS + Tailwind + Inter + globals.css) | ✅ 2026-04-20 |
-| 1 | Hero-секция (H1, подзаголовок, CTA, подпись) | ✅ 2026-04-20 |
-| 2 | Следующие секции (Проблема / Решение / Процесс / Цены / FAQ / Контакты) | ⏳ TBD |
-| 3 | Собственная AI-анкета + RF-hosted lead API; автоматический PDF не входит | ✅ код и проверки 2026-07-16, deploy отдельно |
-| 4 | Деплой на `185.221.213.104` (Coolify/Traefik + Docker/Caddy) | ✅ 2026-07-16 |
-
-## Лог сессий
-
-- **2026-04-20 session-1** — scaffold создан вручную по явному ТЗ пользователя, `npm install` прогнан. Phase 2 (полный набор docs STRATEGIC_PLAN/PRD/ARCHITECTURE/IMPLEMENTATION_PLAN) пропущена: для однофайлового лендинга избыточно, ТЗ умещается в этом CLAUDE.md. Если проект разрастётся — пересобрать документацию через `/blueprint`.
-- **2026-04-20 session-2** — бамп `next@14.2.15 → 14.2.35` (critical CVE закрыт, high остаётся — фикс в 14.x не планируется). Создан `app/components/HeroSection.tsx`, подключён в `app/page.tsx`. Зафиксирован новый прод-хост `185.221.213.104`.
 
 ## Agent skills
 
