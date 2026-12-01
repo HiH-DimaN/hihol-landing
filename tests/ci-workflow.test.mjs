@@ -4,14 +4,22 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
-// js-yaml ships with eslint (@eslint/eslintrc), so no extra dependency is needed.
 const yaml = createRequire(import.meta.url)('js-yaml')
 const workflow = yaml.load(read('.github/workflows/ci.yml'))
 const steps = Object.values(workflow.jobs).flatMap((job) => job.steps)
 
 test('CI runs on every pull request and on pushes to main', () => {
   assert.ok('pull_request' in workflow.on)
+  assert.equal(workflow.on.pull_request?.branches, undefined, 'PRs into any branch must be checked')
   assert.deepEqual(workflow.on.push.branches, ['main'])
+})
+
+test('a failing step fails the job, and pushes to main are never cancelled', () => {
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    assert.ok(!job['continue-on-error'], `${name}: continue-on-error hides failures`)
+    for (const s of job.steps) assert.ok(!s['continue-on-error'], `${name}: step ${s.run ?? s.uses} has continue-on-error`)
+  }
+  assert.match(String(workflow.concurrency['cancel-in-progress']), /github\.event_name == 'pull_request'/)
 })
 
 test('CI uses the Node major from the Dockerfile and caches npm', () => {

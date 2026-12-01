@@ -37,3 +37,11 @@ test('a CSS-variable colour without opacity, or opacity on a palette colour, pas
     assert.deepEqual(await lintClassName(source), [], `unexpected error for ${source}`)
   }
 })
+
+test('the rule also catches the class string kept in a constant', async () => {
+  const [result] = await eslint.lintText(
+    'const panel = "rounded bg-[var(--bg)]/95"\nexport const X = () => <div className={panel} />\n',
+    { filePath },
+  )
+  assert.equal(result.messages.filter((m) => m.ruleId === 'no-restricted-syntax').length, 1)
+})

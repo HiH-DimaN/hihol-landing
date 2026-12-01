@@ -4,7 +4,7 @@
     "no-restricted-syntax": [
       "error",
       {
-        "selector": "JSXAttribute[name.name='className'] :matches(Literal[value=/\\[(color:)?var\\(--[^\\]]+\\)\\]\\x2F/], TemplateElement[value.raw=/\\[(color:)?var\\(--[^\\]]+\\)\\]\\x2F/])",
+        "selector": ":matches(Literal[value=/\\[(color:)?var\\(--[^\\]]+\\)\\]\\x2F\\d/], TemplateElement[value.raw=/\\[(color:)?var\\(--[^\\]]+\\)\\]\\x2F\\d/])",
         "message": "Tailwind 3 не генерирует CSS для прозрачности у цвета из CSS-переменной (bg-[var(--x)]/NN). Пишите bg-[color:color-mix(in_srgb,var(--x)_NN%,transparent)]."
       }
     ]
