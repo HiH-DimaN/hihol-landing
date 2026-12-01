@@ -20,7 +20,7 @@ export default function AiFaqPage() {
 
         <nav
           aria-label="Темы вопросов"
-          className="sticky top-16 z-30 mt-8 border-y border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-sm lg:hidden"
+          className="sticky top-16 z-30 mt-8 border-y border-[var(--border)] bg-[var(--bg)] backdrop-blur-sm lg:hidden"
         >
           <div className="flex gap-2 overflow-x-auto px-4 py-3 sm:px-6">
             {faqTopics.map((topic) => (

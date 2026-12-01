@@ -27,6 +27,7 @@ function sections(html) {
       questions: [...body.matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>/g)].map(
         ([, summary]) => text(summary.replace(/<span[^>]*aria-hidden[^>]*>[\s\S]*?<\/span>/g, '')),
       ),
+      answers: [...body.matchAll(/<\/summary>([\s\S]*?)<\/details>/g)].map(([, answer]) => text(answer)),
     }))
 }
 
@@ -43,13 +44,26 @@ test('/ai/faq ships 46 questions in 8 topic sections in the agreed order', async
   assert.equal(all.length, 46)
   assert.equal(new Set(all).size, 46, 'questions must not repeat')
   for (const q of all) assert.ok(q.length > 5, `empty question summary: ${JSON.stringify(q)}`)
+  for (const s of found) {
+    s.answers.forEach((a, i) => assert.ok(a.length > 20, `${s.id}: empty answer to ${JSON.stringify(s.questions[i])}`))
+  }
 })
 
-test('/ai/faq links every topic from the table of contents', async () => {
+test('/ai/faq links every topic from both the desktop TOC and the phone chip row', async () => {
   const html = await read('out/ai/faq.html')
-  for (const [slug] of TOPICS) {
-    assert.match(html, new RegExp(`href="#${slug}"`), `no TOC link to #${slug}`)
+  const navs = Object.fromEntries(
+    [...html.matchAll(/<nav[^>]*aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/g)].map(([, label, body]) => [label, body]),
+  )
+  for (const label of ['Темы вопросов', 'Оглавление']) {
+    assert.ok(navs[label], `missing nav "${label}"`)
+    for (const [slug] of TOPICS) {
+      assert.match(navs[label], new RegExp(`href="#${slug}"`), `${label}: no link to #${slug}`)
+    }
   }
+  const counts = [...navs['Оглавление'].matchAll(/href="#([^"]+)"[\s\S]*?<\/span>\s*<span[^>]*>(\d+)<\/span>/g)].map(
+    ([, slug, n]) => [slug, Number(n)],
+  )
+  assert.deepEqual(counts, TOPICS, 'desktop TOC counts must match the sections')
 })
 
 test('/ai/faq drops retired tariff questions and the one already on /ai', async () => {
@@ -74,6 +88,7 @@ test('/ai/faq has its own SEO metadata modelled on /ai', async () => {
 
 test('/ai/faq ends with the same intake CTA as /ai', async () => {
   const html = await read('out/ai/faq.html')
-  assert.match(html, /id="contacts-ai"/)
-  assert.match(html, /href="\/ai-diagnostika[^"]*"/)
+  const cta = html.match(/<section[^>]*id="contacts-ai"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+  assert.ok(cta, 'missing the final CTA section #contacts-ai')
+  assert.match(cta, /href="\/ai-diagnostika[^"]*"/, 'the final CTA must link to the intake form')
 })
