@@ -127,15 +127,54 @@ function childHeaderBlocked(item) {
   return item.status !== 200 || item.missingLinks.length > 0 || !item.landedOnHubSolutions || !item.targetExists
 }
 
+async function checkFaqToc(browser) {
+  const url = new URL('/ai/faq', target).toString()
+  const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await desktop.newPage()
+  await page.route('**/icon?*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: transparentPng }))
+  const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 })
+  const toc = page.locator('nav[aria-label="Оглавление"]')
+  const currentAfterScrollTo = async (slug) => {
+    await page.locator(`#${slug}`).evaluate((section) => section.scrollIntoView({ block: 'start' }))
+    await page.waitForFunction(
+      (expected) => document.querySelector('nav[aria-label="Оглавление"] a[aria-current]')?.getAttribute('href') === expected,
+      `#${slug}`,
+      { timeout: 5000 },
+    ).catch(() => {})
+    return toc.locator('a[aria-current]').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  }
+  const highlighted = {}
+  for (const slug of ['crm', 'ai-rag', 'start']) highlighted[slug] = await currentAfterScrollTo(slug)
+  await desktop.close()
+
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 } })
+  const phonePage = await phone.newPage()
+  await phonePage.route('**/icon?*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: transparentPng }))
+  await phonePage.goto(url, { waitUntil: 'networkidle', timeout: 60000 })
+  const phoneOverflow = await phonePage.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+  await phone.close()
+
+  return { route: '/ai/faq', status: response?.status() ?? null, highlighted, phoneOverflow }
+}
+
+function faqTocBlocked(item) {
+  return (
+    item.status !== 200 ||
+    item.phoneOverflow ||
+    Object.entries(item.highlighted).some(([slug, hrefs]) => hrefs.length !== 1 || hrefs[0] !== `#${slug}`)
+  )
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true, ...(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : {}) })
   const results = []
   for (const viewport of viewports) results.push(await checkViewport(browser, viewport))
   const childHeaderResults = []
   for (const route of childRoutes) childHeaderResults.push(await checkChildHeader(browser, route))
+  const faqToc = await checkFaqToc(browser)
   await browser.close()
-  console.log(JSON.stringify({ target, results, childHeaderResults }, null, 2))
-  process.exit(results.some(blocked) || childHeaderResults.some(childHeaderBlocked) ? 1 : 0)
+  console.log(JSON.stringify({ target, results, childHeaderResults, faqToc }, null, 2))
+  process.exit(results.some(blocked) || childHeaderResults.some(childHeaderBlocked) || faqTocBlocked(faqToc) ? 1 : 0)
 }
 
 run().catch((error) => {
