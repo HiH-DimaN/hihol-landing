@@ -85,7 +85,11 @@ async function main() {
   return failed.length ? 1 : 0
 }
 
-main().then((code) => process.exit(code), (error) => {
-  console.error(error.stack || error)
-  process.exit(2)
-})
+module.exports = { checks }
+
+if (require.main === module) {
+  main().then((code) => process.exit(code), (error) => {
+    console.error(error.stack || error)
+    process.exit(2)
+  })
+}

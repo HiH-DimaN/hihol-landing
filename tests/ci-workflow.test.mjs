@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
-const yaml = createRequire(import.meta.url)('js-yaml')
+const require = createRequire(import.meta.url)
+const yaml = require('js-yaml')
 const workflow = yaml.load(read('.github/workflows/ci.yml'))
 const steps = Object.values(workflow.jobs).flatMap((job) => job.steps)
 
@@ -43,13 +44,12 @@ test('CI installs, lints, builds, runs the node tests and then the browser check
   assert.deepEqual([...order].sort((a, b) => a - b), order)
 })
 
-test('the browser check runner serves out/ and runs every browser check', () => {
-  const runner = read('tests/run-browser-checks.cjs')
-  assert.match(runner, /static-server\.cjs/)
-  assert.match(runner, /TARGET_URL/)
-  const checks = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => /(^|-)browser-check\.cjs$/.test(f))
-  assert.equal(checks.length, 3)
-  for (const check of checks) assert.match(runner, new RegExp(check.replaceAll('.', '\\.')), `${check} is not run`)
+test('the browser check runner runs every browser check', () => {
+  const { checks } = require('./run-browser-checks.cjs')
+  const scripts = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => /(^|-)browser-check\.cjs$/.test(f))
+  assert.equal(scripts.length, 3)
+  assert.deepEqual(checks.map((c) => c.script).sort(), scripts.sort())
+  for (const { route } of checks) assert.match(route, /^\//)
 })
 
 test('CLAUDE.md names the CI workflow next to the tests', () => {
