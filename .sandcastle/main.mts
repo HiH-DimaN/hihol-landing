@@ -47,6 +47,16 @@ const hooks = {
 // platform-specific binaries and any packages added since the last copy.
 const copyToWorktree = ["node_modules"];
 
+// The sandbox has its own home, so browsers downloaded on the host (~/.cache/ms-playwright) are invisible there.
+// Mount them read-only so agents can check UI changes in a real browser (see CODING_STANDARDS.md).
+const PLAYWRIGHT_BROWSERS = join(homedir(), ".cache/ms-playwright");
+const sandboxOptions = existsSync(PLAYWRIGHT_BROWSERS)
+  ? {
+      mounts: [{ hostPath: PLAYWRIGHT_BROWSERS, sandboxPath: PLAYWRIGHT_BROWSERS, readonly: true }],
+      env: { PLAYWRIGHT_BROWSERS_PATH: PLAYWRIGHT_BROWSERS },
+    }
+  : {};
+
 // The branch the run started from: every iteration forks from it and its PR targets it.
 const BASE = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
 
@@ -150,7 +160,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // This gives both agents a real, named branch that persists across phases.
     sandbox = await sandcastle.createSandbox({
       branch,
-      sandbox: bwrap(),
+      sandbox: bwrap(sandboxOptions),
       hooks,
       copyToWorktree,
       // Other repos' test suites can load the host; a cold copy of node_modules then takes minutes.
