@@ -1,5 +1,5 @@
-# Checks every pull request and every push to main: lint, static build, tests.
-# Browser checks (tests/*-browser-check.cjs) need a running server and are not run here.
+# Checks every pull request and every push to main: lint, static build, tests,
+# then the browser checks (tests/*-browser-check.cjs) against the built out/.
 name: ci
 
 on:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -33,3 +33,13 @@ jobs:
       - run: npm run build
       # Some tests read the static export in out/, so they run after the build.
       - run: node --test tests/*.test.mjs
+      # Browser checks: Chromium at phone and desktop widths against out/ served by
+      # tests/static-server.cjs on a free port (tests/run-browser-checks.cjs).
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/run-browser-checks.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: browser-evidence/
+          if-no-files-found: ignore

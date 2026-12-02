@@ -65,10 +65,10 @@ export default function AiDiagnosticPage() {
         <section className="ai-home-hero px-4 py-14 text-white sm:px-6 sm:py-20">
           <div className="mx-auto max-w-[1120px]">
             <Link href="/ai" className="text-sm font-semibold text-teal-200">← К AI-решениям</Link>
-            <div className="mt-10 grid gap-10 lg:grid-cols-[1.12fr_0.88fr] lg:items-start">
+            <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[1.12fr_0.88fr] lg:items-start">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-200">Первый структурированный шаг</p>
-                <h1 className="mt-4 text-balance text-4xl font-semibold leading-[1.05] sm:text-5xl lg:text-[58px]">Предварительная AI-диагностика</h1>
+                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-teal-200 sm:tracking-[0.16em]">Первый структурированный шаг</p>
+                <h1 className="mt-4 text-balance text-3xl font-semibold leading-[1.05] sm:text-5xl lg:text-[58px]">Предварительная AI-диагностика</h1>
                 <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Опишите один повторяющийся процесс. Я проверю, где оправдана автоматизация, что войдёт в первый пилот и какой диапазон бюджета реалистичен. Оценка сценарная: она не является гарантией ROI и уточняется после разговора и проверки данных.</p>
               </div>
               <aside className="rounded-2xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-sm">

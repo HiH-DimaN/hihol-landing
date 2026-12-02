@@ -42,11 +42,13 @@ test('npm install points git at the hooks folder, and does not fail outside a gi
   assert.equal(spawnSync('sh', ['-c', pkg.scripts.prepare], { cwd: plain }).status, 0)
 })
 
-test('npm install fails loudly inside a checkout when git cannot set the hooks path', (t) => {
+test('npm install warns but does not fail when git cannot set the hooks path', (t) => {
   const repo = fixtureRepo(t)
   git(repo, 'config', '--unset', 'core.hooksPath')
   writeFileSync(join(repo, '.git/config.lock'), '')
-  assert.notEqual(spawnSync('sh', ['-c', pkg.scripts.prepare], { cwd: repo }).status, 0)
+  const result = spawnSync('sh', ['-c', pkg.scripts.prepare], { cwd: repo, encoding: 'utf8' })
+  assert.equal(result.status, 0)
+  assert.match(result.stderr, /core\.hooksPath/)
 })
 
 test('the hook rejects a commit with a lint error in a changed file and explains why', (t) => {
