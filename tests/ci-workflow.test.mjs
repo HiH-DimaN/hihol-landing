@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
-const yaml = createRequire(import.meta.url)('js-yaml')
+const require = createRequire(import.meta.url)
+const yaml = require('js-yaml')
 const workflow = yaml.load(read('.github/workflows/ci.yml'))
 const steps = Object.values(workflow.jobs).flatMap((job) => job.steps)
 
@@ -29,13 +30,26 @@ test('CI uses the Node major from the Dockerfile and caches npm', () => {
   assert.equal(setup.with.cache, 'npm')
 })
 
-test('CI installs, lints, builds and then runs the node tests, without browser checks', () => {
+test('CI installs, lints, builds, runs the node tests and then the browser checks against out/', () => {
   const commands = steps.filter((s) => s.run).map((s) => s.run.trim())
-  const order = [/^npm ci\b/, /^npm run lint$/, /^npm run build$/, /^node --test tests\/\*\.test\.mjs$/]
-    .map((re) => commands.findIndex((c) => re.test(c)))
+  const order = [
+    /^npm ci\b/,
+    /^npm run lint$/,
+    /^npm run build$/,
+    /^node --test tests\/\*\.test\.mjs$/,
+    /^npx playwright install --with-deps chromium$/,
+    /^node tests\/run-browser-checks\.cjs$/,
+  ].map((re) => commands.findIndex((c) => re.test(c)))
   assert.ok(order.every((i) => i >= 0), `missing step in ${JSON.stringify(commands)}`)
   assert.deepEqual([...order].sort((a, b) => a - b), order)
-  assert.ok(!commands.some((c) => /browser-check/.test(c)))
+})
+
+test('the browser check runner runs every browser check', () => {
+  const { checks } = require('./run-browser-checks.cjs')
+  const scripts = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => /(^|-)browser-check\.cjs$/.test(f))
+  assert.ok(scripts.length > 0, 'no browser checks found in tests/')
+  assert.deepEqual(checks.map((c) => c.script).sort(), scripts.sort())
+  for (const { route } of checks) assert.match(route, /^\//)
 })
 
 test('CLAUDE.md names the CI workflow next to the tests', () => {

@@ -41,4 +41,5 @@ const server = createServer((request, response) => {
   createReadStream(file).pipe(response)
 })
 
-server.listen(port, '0.0.0.0', () => console.log(`Static test server: http://0.0.0.0:${port}`))
+// PORT=0 lets the OS pick a free port; the log line reports the one actually bound.
+server.listen(port, '0.0.0.0', () => console.log(`Static test server: http://0.0.0.0:${server.address().port}`))

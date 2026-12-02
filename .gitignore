@@ -13,3 +13,4 @@ tsconfig.tsbuildinfo
 .itd/
 .itd-memory/
 events.jsonl
+browser-evidence/
