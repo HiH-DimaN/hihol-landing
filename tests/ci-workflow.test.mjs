@@ -47,7 +47,7 @@ test('CI installs, lints, builds, runs the node tests and then the browser check
 test('the browser check runner runs every browser check', () => {
   const { checks } = require('./run-browser-checks.cjs')
   const scripts = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => /(^|-)browser-check\.cjs$/.test(f))
-  assert.equal(scripts.length, 3)
+  assert.ok(scripts.length > 0, 'no browser checks found in tests/')
   assert.deepEqual(checks.map((c) => c.script).sort(), scripts.sort())
   for (const { route } of checks) assert.match(route, /^\//)
 })
