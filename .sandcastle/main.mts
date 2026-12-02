@@ -50,6 +50,25 @@ const copyToWorktree = ["node_modules"];
 // The branch the run started from: every iteration forks from it and its PR targets it.
 const BASE = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
 
+// Run from a current checkout: this file, the prompts and every branch's starting point all come from it, so a
+// checkout left behind origin (commits pushed from worktrees never reach it) would run stale tooling on stale code.
+// Fast-forward it; when that changed .sandcastle/ itself, stop so the next start runs the new loop.
+{
+  execFileSync("git", ["fetch", "-q", "origin", BASE], { stdio: "inherit" });
+  const before = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  try {
+    execFileSync("git", ["merge", "-q", "--ff-only", `origin/${BASE}`], { stdio: "inherit" });
+  } catch {
+    console.error(`${BASE} cannot fast-forward to origin/${BASE} (local commits or changes): sync it, then start again.`);
+    process.exit(1);
+  }
+  const changed = execFileSync("git", ["diff", "--name-only", before, "HEAD", "--", ".sandcastle"], { encoding: "utf8" }).trim();
+  if (changed) {
+    console.error(`Fast-forwarded ${BASE}; .sandcastle/ changed (${changed.split("\n").join(", ")}). Start the run again.`);
+    process.exit(1);
+  }
+}
+
 // Push the reviewed branch and open a draft PR that closes its issue on merge.
 // Runs on the host, so it uses the host's git and gh logins.
 function openDraftPr(branch: string, review: string): void {
