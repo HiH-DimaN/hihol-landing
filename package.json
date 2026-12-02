@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks; fi",
+    "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks || echo \"prepare: не удалось включить pre-commit хук (git config core.hooksPath .githooks)\" >&2; fi",
     "test:browser": "node tests/browser-check.cjs",
     "sandcastle": "npx tsx .sandcastle/main.mts"
   },
