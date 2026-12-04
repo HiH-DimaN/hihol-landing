@@ -27,7 +27,7 @@ import { availableParallelism, homedir, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
-import { afterNoCommits } from "./queue.mts";
+import { nextStep, parseHandoff } from "./handoff.mts";
 import { reportPathFrom } from "./xreview-report.mts";
 
 // ---------------------------------------------------------------------------
@@ -52,12 +52,21 @@ const copyToWorktree = ["node_modules"];
 // The sandbox has its own home, so browsers downloaded on the host (~/.cache/ms-playwright) are invisible there.
 // Mount them read-only so agents can check UI changes in a real browser (see CODING_STANDARDS.md).
 const PLAYWRIGHT_BROWSERS = join(homedir(), ".cache/ms-playwright");
-const sandboxOptions = existsSync(PLAYWRIGHT_BROWSERS)
-  ? {
-      mounts: [{ hostPath: PLAYWRIGHT_BROWSERS, sandboxPath: PLAYWRIGHT_BROWSERS, readonly: true }],
-      env: { PLAYWRIGHT_BROWSERS_PATH: PLAYWRIGHT_BROWSERS },
-    }
-  : {};
+const sandboxOptions = {
+  mounts: existsSync(PLAYWRIGHT_BROWSERS)
+    ? [{ hostPath: PLAYWRIGHT_BROWSERS, sandboxPath: PLAYWRIGHT_BROWSERS, readonly: true }]
+    : [],
+  env: {
+    // No GitHub credentials in the sandbox: .sandcastle/.env holds the host's token, and the agent could push
+    // to main or merge with it (no repo here can protect main on its plan). The host reads the queue and
+    // applies every comment, label, push and PR; bwrap starts from --clearenv, so these empty values win.
+    GH_TOKEN: "",
+    GITHUB_TOKEN: "",
+    GH_ENTERPRISE_TOKEN: "",
+    GITHUB_ENTERPRISE_TOKEN: "",
+    ...(existsSync(PLAYWRIGHT_BROWSERS) ? { PLAYWRIGHT_BROWSERS_PATH: PLAYWRIGHT_BROWSERS } : {}),
+  },
+};
 
 // The branch the run started from: every iteration forks from it and its PR targets it.
 const BASE = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
@@ -81,15 +90,14 @@ const BASE = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encodi
   }
 }
 
-// Push the reviewed branch and open a draft PR that closes its issue on merge.
+// Push the reviewed branch and open a draft PR that closes its one issue on merge.
 // Runs on the host, so it uses the host's git and gh logins.
-function openDraftPr(branch: string, review: string): void {
+function openDraftPr(branch: string, issue: number, review: string): void {
   const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const log = git("log", "--reverse", "--format=%B%n----", `${BASE}..${branch}`);
-  const issues = [...new Set([...log.matchAll(/Refs #(\d+)/g)].map((m) => m[1]))];
   const title = git("log", "--reverse", "--format=%s", `${BASE}..${branch}`).split("\n")[0];
   const body = [
-    ...issues.map((n) => `Closes #${n}`),
+    `Closes #${issue}`,
     "",
     "Opened by Sandcastle after implement, review and xreview triage.",
     "",
@@ -122,17 +130,16 @@ const XREVIEW = join(homedir(), ".claude/skills/xreview/xreview.sh");
 const XREVIEW_ATTEMPT_S = Number(process.env.XREVIEW_TIMEOUT ?? 1200);
 const XREVIEW_TOTAL_MS = (3 * XREVIEW_ATTEMPT_S + 60 + 120) * 1000;
 
-function runXreview(branch: string): string | null {
+function runXreview(branch: string, issue: number): string | null {
   if (!existsSync(XREVIEW)) return null;
   const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
-  const issues = [...new Set([...git("log", "--format=%B", `${BASE}..${branch}`).matchAll(/Refs #(\d+)/g)].map((m) => m[1]))];
   const dir = mkdtempSync(join(tmpdir(), "sandcastle-xreview-"));
   const spec = join(dir, "spec.md");
-  writeFileSync(spec, issues.map((n) => execFileSync("gh", ["issue", "view", n, "--json", "number,title,body", "-q", '"# #" + (.number|tostring) + " " + .title + "\n\n" + .body'], { encoding: "utf8" })).join("\n\n"));
+  writeFileSync(spec, execFileSync("gh", ["issue", "view", String(issue), "--json", "number,title,body", "-q", '"# #" + (.number|tostring) + " " + .title + "\n\n" + .body'], { encoding: "utf8", maxBuffer: GH_BUFFER }));
   const checkout = join(dir, "checkout");
   git("worktree", "add", "--detach", checkout, branch);
   try {
-    const out = execFileSync("bash", [XREVIEW, BASE, ...(issues.length ? [spec] : [])], {
+    const out = execFileSync("bash", [XREVIEW, BASE, spec], {
       cwd: checkout,
       encoding: "utf8",
       timeout: XREVIEW_TOTAL_MS,
@@ -164,14 +171,71 @@ function logUsage(phase: string, result: sandcastle.SandboxRunResult): void {
   }
 }
 
-// Numbers of the open issues with this label, or null when gh cannot tell. Numbers, not a count: other
-// people add and close issues while an agent works, so only a specific issue's move proves a hand-off.
-function openIssues(label: string): Set<number> | null {
+// gh output for a full queue (bodies and comments of up to 100 issues) can pass Node's 1 MiB default.
+const GH_BUFFER = 256 * 1024 * 1024;
+const REPO = execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"], { encoding: "utf8" }).trim();
+
+// The open Sandcastle issues, read on the host (the sandbox has no token) and put into the prompt as JSON,
+// each with its count of open native blockers ("unknown" when GitHub could not say). The prompt's !`...`
+// expansion runs after argument substitution, so issue text is defused first.
+type Queue = { json: string; numbers: Set<number> };
+
+function readQueue(): Queue | null {
   try {
-    const out = execFileSync("gh", ["issue", "list", "--label", label, "--state", "open", "--limit", "1000", "--json", "number", "-q", ".[].number"], { encoding: "utf8" });
-    return new Set(out.split("\n").filter(Boolean).map(Number));
+    const out = execFileSync("gh", ["issue", "list", "--state", "open", "--label", "Sandcastle", "--limit", "100", "--json", "number,title,body,labels,comments", "--jq", "[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]"], { encoding: "utf8", maxBuffer: GH_BUFFER });
+    const issues = (JSON.parse(out) as { number: number }[]).map((i) => ({ ...i, open_blockers: openBlockers(i.number) }));
+    return { json: defuse(JSON.stringify(issues, null, 1)), numbers: new Set(issues.map((i) => i.number)) };
   } catch {
     return null;
+  }
+}
+
+function openBlockers(issue: number): number | "unknown" {
+  try {
+    const out = execFileSync("gh", ["api", `repos/${REPO}/issues/${issue}`, "--jq", ".issue_dependencies_summary.blocked_by // 0"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return Number(out.trim());
+  } catch {
+    return "unknown";
+  }
+}
+
+// Issues the queue mentions (#N, or a link to an issue of this repo) that are not in it, such as a parent PRD
+// or a blocker named in the text: the agent used to look them up itself with gh. A lookup that fails is
+// listed as UNKNOWN, so a blocker is never silently dropped.
+const MAX_REFERENCED_BODY = 20_000;
+
+function readReferenced(queue: Queue): string {
+  const link = new RegExp(`github\\.com/${REPO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/issues/(\\d+)`, "g");
+  const mentioned = [...queue.json.matchAll(/(?<![\w/])#(\d+)/g), ...queue.json.matchAll(link)].map((m) => Number(m[1]));
+  const wanted = [...new Set(mentioned)].filter((n) => !queue.numbers.has(n)).slice(0, 30);
+  const sections = wanted.map((n) => {
+    try {
+      const out = execFileSync("gh", ["issue", "view", String(n), "--json", "number,title,state,body"], { encoding: "utf8", maxBuffer: GH_BUFFER, stdio: ["ignore", "pipe", "ignore"] });
+      const i = JSON.parse(out) as { number: number; title: string; state: string; body: string };
+      const body = i.body.length > MAX_REFERENCED_BODY ? `${i.body.slice(0, MAX_REFERENCED_BODY)}\n\n[truncated: ${i.body.length - MAX_REFERENCED_BODY} more characters on GitHub]` : i.body;
+      return `## #${i.number} [${i.state}] ${i.title}\n\n${body}`;
+    } catch {
+      return `## #${n} [UNKNOWN: could not be read; if it may be a blocker, treat it as open]`;
+    }
+  });
+  return defuse(sections.join("\n\n") || "(none)");
+}
+
+function defuse(text: string): string {
+  return text.replaceAll("!`", "! `");
+}
+
+// Apply the implementer's outcome on GitHub: labels first, so a failure after them leaves the issue out of
+// the queue rather than picked again. Throws when gh fails; the run must stop then.
+function markIssue(issue: number, comment: string, label: "ready-for-human" | "needs-info"): void {
+  execFileSync("gh", ["issue", "edit", String(issue), "--remove-label", "Sandcastle", "--remove-label", "ready-for-agent", "--add-label", label], { stdio: "inherit" });
+  const dir = mkdtempSync(join(tmpdir(), "sandcastle-handoff-"));
+  try {
+    const body = join(dir, "comment.md");
+    writeFileSync(body, comment);
+    execFileSync("gh", ["issue", "comment", String(issue), "--body-file", body], { stdio: "inherit" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -183,6 +247,17 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
   await waitForQuietHost();
+
+  const queue = readQueue();
+  if (queue === null) {
+    console.error("gh could not read the issue queue. Stopping.");
+    process.exitCode = 1;
+    break;
+  }
+  if (queue.numbers.size === 0) {
+    console.log("The queue is empty. Stopping.");
+    break;
+  }
 
   // Generate a unique branch name for this iteration.
   const branch = `sandcastle/sequential-reviewer/${Date.now()}`;
@@ -203,54 +278,61 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // -----------------------------------------------------------------------
     // Phase 1: Implement
     //
-    // A sonnet agent picks the next open issue, writes the
-    // implementation (using RGR: Red → Green → Repeat → Refactor), and
-    // commits the result.
-    //
-    // The agent signals completion via <promise>COMPLETE</promise> when done.
+    // The implementer picks the next open issue from the list the host gives it, writes the
+    // implementation (using RGR: Red → Green → Repeat → Refactor), commits it, and reports the
+    // outcome in a <handoff> block that the host applies on GitHub.
     // -----------------------------------------------------------------------
     // One iteration so each outer pass implements a single issue on its own
     // branch, then hands it to the reviewer. A higher value lets the agent
     // drain the whole backlog onto this one branch in a single pass, which
     // defeats the per-issue review.
-    const queueBefore = openIssues("Sandcastle");
     const implement = await sandbox.run({
       name: "implementer",
       maxIterations: 1,
       agent: sandcastle.claudeCode("claude-opus-5-5"),
       promptFile: "./.sandcastle/implement-prompt.md",
-      promptArgs: { BRANCH: branch },
+      promptArgs: { BRANCH: branch, ISSUES: queue.json, REFERENCED: readReferenced(queue) },
     });
     logUsage("implementer", implement);
 
-    if (implement.commits.length === 0) {
-      // No commits: the implementer either moved a blocked issue to needs-info (then the next iteration takes
-      // the next issue), or found nothing it could start (empty queue, or every issue waits on another open
-      // one), and another pass would find the same, so the run ends.
-      const decision = afterNoCommits(queueBefore, openIssues("Sandcastle"), openIssues("needs-info"));
-      if (decision.action === "next") {
-        console.log(`Implementation agent moved #${decision.handedOff.join(", #")} to needs-info; ${decision.left} left in the queue. Next issue.`);
+    let commitLog = "";
+    try {
+      commitLog = execFileSync("git", ["log", "--format=%B", `${BASE}..${branch}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {} // no branch on the host: the implementer committed nothing
+    const step = nextStep(parseHandoff(implement.stdout, queue.numbers), implement.commits.length, commitLog, queue.numbers);
+
+    if (step.action === "stop") {
+      console.log("Implementation agent found nothing to start. Stopping.");
+      break;
+    }
+    if (step.action === "fail") {
+      // Exit non-zero so the nightly summary shows the run as failed rather than finished.
+      console.error(`Implementation outcome cannot be trusted: ${step.reason}. Nothing was changed on GitHub. Stopping.`);
+      process.exitCode = 1;
+      break;
+    }
+    try {
+      if (step.action === "blocked") {
+        markIssue(step.issue, step.comment, "needs-info");
+        console.log(`Implementation agent is blocked on #${step.issue} (now needs-info). Next issue.`);
         continue;
       }
-      if (decision.action === "fail") {
-        // Exit non-zero so the nightly summary shows the run as failed rather than finished.
-        console.error("Implementation agent made no commits and gh could not read the issue queue. Stopping.");
-        process.exitCode = 1;
-        break;
-      }
-      console.log("Implementation agent made no commits. Stopping.");
+      markIssue(step.issue, `${step.comment}\n\nBranch \`${branch}\`; a draft PR follows after review.`, "ready-for-human");
+    } catch (error) {
+      console.error(`Could not update #${step.issue} on GitHub: ${String(error).split("\n")[0]}. Stopping.`);
+      process.exitCode = 1;
       break;
     }
 
-    console.log(`\nImplementation complete on branch: ${branch}`);
+    console.log(`\nImplementation complete on branch: ${branch} (#${step.issue})`);
     console.log(`Commits: ${implement.commits.length}`);
 
     // -----------------------------------------------------------------------
     // Phase 2: Review
     //
-    // A second sonnet agent reviews the diff of the branch produced by
-    // Phase 1. It uses the {{BRANCH}} prompt argument to inspect the right
-    // branch, and either approves or makes corrections directly on the branch.
+    // A second agent reviews the diff of the branch produced by Phase 1. It uses
+    // the {{BRANCH}} prompt argument to inspect the right branch, and either
+    // approves or makes corrections directly on the branch.
     // -----------------------------------------------------------------------
     const review = await sandbox.run({
       name: "reviewer",
@@ -271,7 +353,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // Another model family reviews the branch against its issue; a third agent
     // accepts and fixes, or rejects with a reason, every finding.
     // -----------------------------------------------------------------------
-    const report = runXreview(branch);
+    const report = runXreview(branch, step.issue);
     if (report) {
       const fix = await sandbox.run({
         name: "xreview-fixer",
@@ -279,11 +361,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         agent: sandcastle.claudeCode("claude-opus-5-5"),
         promptFile: "./.sandcastle/xreview-fix-prompt.md",
         // The report is untrusted text: defuse the prompt's shell-expansion syntax.
-        promptArgs: { BRANCH: branch, REPORT: report.replaceAll("!`", "! `") },
+        promptArgs: { BRANCH: branch, REPORT: defuse(report) },
       });
       logUsage("xreview-fixer", fix);
     }
-    openDraftPr(branch, report ?? "xreview did not run (see the Sandcastle log); review this PR with xreview by hand.");
+    openDraftPr(branch, step.issue, report ?? "xreview did not run (see the Sandcastle log); review this PR with xreview by hand.");
   } finally {
     await sandbox?.close();
     // Drop the branch when it holds no work: an empty backlog, or a run that failed before committing.

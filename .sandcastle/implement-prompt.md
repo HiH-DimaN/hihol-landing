@@ -2,9 +2,17 @@
 
 ## Open issues
 
-!`gh issue list --state open --label Sandcastle --limit 100 --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
+{{ISSUES}}
 
-The list above has already been filtered to issues ready for work and is the sole source of truth for what work exists. Do not run your own unfiltered query to find more issues — if the list is empty, there is nothing to do.
+The list above has already been filtered to issues ready for work and is the sole source of truth for what work exists. If the list is empty, there is nothing to do.
+
+## Issues they mention
+
+Other issues the list refers to (a parent PRD, a blocker), with their state:
+
+{{REFERENCED}}
+
+GitHub is not reachable from this sandbox: `gh` has no credentials and `git push` has none either. Everything you need from GitHub is above; the host applies your hand-off (see Workflow step 6).
 
 ## Recent RALPH commits (last 10)
 
@@ -23,11 +31,11 @@ Work on issues in this order:
 3. **Polish** — improving existing functionality (error messages, UX, docs)
 4. **Refactors** — internal cleanups with no user-visible change
 
-Pick the highest-priority open issue that is not blocked by another open issue.
+Pick the highest-priority open issue that is not blocked by another open issue. Each issue's `open_blockers` counts its open GitHub blockers: start only issues with `0` (`"unknown"` counts as blocked). A `Blocked by: #N` line in an issue body blocks it too while #N is open or UNKNOWN under "Issues they mention".
 
 ## Workflow
 
-1. **Explore** — read the issue carefully. Pull in the parent PRD if referenced. Read the relevant source files and tests before writing any code.
+1. **Explore** — read the issue carefully, and the parent PRD if it is among the mentioned issues. Read the relevant source files and tests before writing any code.
 2. **Plan** — decide what to change and why. Keep the change as small as possible.
 3. **Execute** — use RGR (Red → Green → Repeat → Refactor): write a failing test first, then write the implementation to pass it.
 4. **Verify** — run the typecheck, lint and tests that `CLAUDE.md` / `AGENTS.md` prescribe for the code you touched. Fix any failures before proceeding.
@@ -38,17 +46,21 @@ Pick the highest-priority open issue that is not blocked by another open issue.
    - List files changed
    - Note any blockers for the next iteration
    - End with the line `Refs #<ID>`
-6. **Hand off** — comment on the issue with what was done and the branch `{{BRANCH}}`, then run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label ready-for-human`. The issue stays open: the pull request opened after review closes it on merge.
+6. **Hand off** — print the hand-off block below with `"status": "done"` and, as `comment`, what was done, for the issue's readers. The host posts the comment, moves the issue to `ready-for-human` and opens a draft pull request after review; the issue stays open until that PR merges.
+
+   ```
+   <handoff>{"issue": <ID>, "status": "done", "comment": "<what was done>"}</handoff>
+   ```
 
 ## Rules
 
 - Work on **one issue per iteration**. Do not attempt multiple issues in a single iteration.
 - Hand off only after the fix is committed and its checks pass.
 - Do not leave commented-out code or TODO comments in committed code.
-- If you are blocked (missing context, failing tests you cannot fix, external dependency), leave a comment on the issue, run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label needs-info`, and stop without committing: the next issue starts on a fresh branch in a new run.
+- If you are blocked (missing context, failing tests you cannot fix, external dependency), do not commit: print the hand-off block with `"status": "blocked"` and, as `comment`, what is missing and who could provide it. The host moves the issue to `needs-info`, and the next issue starts on a fresh branch in a new run.
 
 # Done
 
-Output the completion signal, without committing or changing any label, also when the list has no issue you can start (it is empty, or every issue in it is blocked by another open issue). Otherwise output it when the one issue is committed and handed off, or moved to `needs-info`:
+Output the completion signal after the hand-off block. When the list has no issue you can start (it is empty, or every issue in it is blocked by another open issue), output it alone: no commit and no hand-off block.
 
 <promise>COMPLETE</promise>
