@@ -144,7 +144,7 @@ function runXreview(branch: string): string | null {
 
 // Token usage per phase, by billing class, so cost per completed issue can be measured.
 // Sandcastle reports the last call's snapshot; the session file holds every call for a full count.
-function logUsage(phase: string, result: { iterations: { usage?: { inputTokens: number; cacheCreationInputTokens: number; cacheReadInputTokens: number; outputTokens: number }; sessionFilePath?: string }[] }): void {
+function logUsage(phase: string, result: sandcastle.SandboxRunResult): void {
   for (const it of result.iterations) {
     const u = it.usage;
     console.log(`usage ${phase}: ` + (u
@@ -153,10 +153,12 @@ function logUsage(phase: string, result: { iterations: { usage?: { inputTokens: 
   }
 }
 
-// Open Sandcastle issues right now, or null when gh cannot tell.
-function queueLength(): number | null {
+// Numbers of the open issues with this label, or null when gh cannot tell. Numbers, not a count: other
+// people add and close issues while an agent works, so only a specific issue's move proves a hand-off.
+function openIssues(label: string): Set<number> | null {
   try {
-    return Number(execFileSync("gh", ["issue", "list", "--label", "Sandcastle", "--state", "open", "--limit", "100", "--json", "number", "-q", "length"], { encoding: "utf8" }).trim());
+    const out = execFileSync("gh", ["issue", "list", "--label", label, "--state", "open", "--limit", "1000", "--json", "number", "-q", ".[].number"], { encoding: "utf8" });
+    return new Set(out.split("\n").filter(Boolean).map(Number));
   } catch {
     return null;
   }
@@ -200,7 +202,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // branch, then hands it to the reviewer. A higher value lets the agent
     // drain the whole backlog onto this one branch in a single pass, which
     // defeats the per-issue review.
-    const queueBefore = queueLength();
+    const queueBefore = openIssues("Sandcastle");
     const implement = await sandbox.run({
       name: "implementer",
       maxIterations: 1,
@@ -211,11 +213,21 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     logUsage("implementer", implement);
 
     if (implement.commits.length === 0) {
-      // No commits: either the backlog is empty, or the implementer hit a blocked issue and moved it to
-      // needs-info. Only the first ends the run; after the second, the next iteration takes the next issue.
-      const queueAfter = queueLength();
-      if (queueBefore !== null && queueAfter !== null && queueAfter > 0 && queueAfter < queueBefore) {
-        console.log(`Implementation agent made no commits and handed off a blocked issue; ${queueAfter} left in the queue. Next issue.`);
+      // No commits: the implementer either moved a blocked issue to needs-info (then the next iteration takes
+      // the next issue), or found nothing it could start (empty queue, or every issue waits on another open
+      // one), and another pass would find the same, so the run ends.
+      const queueAfter = openIssues("Sandcastle");
+      const needsInfo = openIssues("needs-info");
+      if (queueBefore === null || queueAfter === null || needsInfo === null) {
+        // Without the queue there is no telling a hand-off from an empty backlog: stop, and exit non-zero so
+        // the nightly summary shows the run as failed rather than finished.
+        console.error("Implementation agent made no commits and gh could not read the issue queue. Stopping.");
+        process.exitCode = 1;
+        break;
+      }
+      const handedOff = [...queueBefore].filter((n) => !queueAfter.has(n) && needsInfo.has(n));
+      if (handedOff.length > 0 && queueAfter.size > 0) {
+        console.log(`Implementation agent moved #${handedOff.join(", #")} to needs-info; ${queueAfter.size} left in the queue. Next issue.`);
         continue;
       }
       console.log("Implementation agent made no commits. Stopping.");

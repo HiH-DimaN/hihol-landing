@@ -49,6 +49,6 @@ Pick the highest-priority open issue that is not blocked by another open issue.
 
 # Done
 
-When the one issue is committed and handed off, or you moved it to `needs-info`, or the open-issues block at the top of this prompt is empty, output the completion signal:
+Output the completion signal, without committing or changing any label, also when the list has no issue you can start (it is empty, or every issue in it is blocked by another open issue). Otherwise output it when the one issue is committed and handed off, or moved to `needs-info`:
 
 <promise>COMPLETE</promise>
