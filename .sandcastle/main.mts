@@ -28,6 +28,7 @@ import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { afterNoCommits } from "./queue.mts";
+import { reportPathFrom } from "./xreview-report.mts";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -133,7 +134,9 @@ function runXreview(branch: string): string | null {
       timeout: 30 * 60_000,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return readFileSync(out.trim().split("\n").pop()!, "utf8");
+    const path = reportPathFrom(out, existsSync);
+    if (!path) throw new Error("xreview printed no report path");
+    return readFileSync(path, "utf8");
   } catch (error) {
     console.log(`xreview did not run: ${String(error).split("\n")[0]}`);
     return null;
