@@ -117,6 +117,10 @@ async function waitForQuietHost(): Promise<void> {
 // Independent review by another model family (xreview: Codex, read-only) of the branch against
 // its issues. Runs on the host in a detached checkout; returns the report, or null when it failed.
 const XREVIEW = join(homedir(), ".claude/skills/xreview/xreview.sh");
+// xreview.sh makes up to 3 attempts of XREVIEW_TIMEOUT seconds each, sleeping 10, 20 and 30 s after failed ones.
+// The outer limit covers all of them plus 2 minutes for fetch and setup, so it never cuts the last attempt.
+const XREVIEW_ATTEMPT_S = Number(process.env.XREVIEW_TIMEOUT ?? 1200);
+const XREVIEW_TOTAL_MS = (3 * XREVIEW_ATTEMPT_S + 60 + 120) * 1000;
 
 function runXreview(branch: string): string | null {
   if (!existsSync(XREVIEW)) return null;
@@ -131,7 +135,8 @@ function runXreview(branch: string): string | null {
     const out = execFileSync("bash", [XREVIEW, BASE, ...(issues.length ? [spec] : [])], {
       cwd: checkout,
       encoding: "utf8",
-      timeout: 30 * 60_000,
+      timeout: XREVIEW_TOTAL_MS,
+      env: { ...process.env, XREVIEW_TIMEOUT: String(XREVIEW_ATTEMPT_S) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const path = reportPathFrom(out, existsSync);
