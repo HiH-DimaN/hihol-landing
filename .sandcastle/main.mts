@@ -27,6 +27,7 @@ import { availableParallelism, homedir, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { afterNoCommits } from "./queue.mts";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -147,9 +148,11 @@ function runXreview(branch: string): string | null {
 function logUsage(phase: string, result: sandcastle.SandboxRunResult): void {
   for (const it of result.iterations) {
     const u = it.usage;
-    console.log(`usage ${phase}: ` + (u
+    const tokens = u
       ? `input=${u.inputTokens} cache_write=${u.cacheCreationInputTokens} cache_read=${u.cacheReadInputTokens} output=${u.outputTokens}`
-      : "not reported") + (it.sessionFilePath ? ` session=${it.sessionFilePath}` : ""));
+      : "not reported";
+    const session = it.sessionFilePath ? ` session=${it.sessionFilePath}` : "";
+    console.log(`usage ${phase}: ${tokens}${session}`);
   }
 }
 
@@ -216,19 +219,16 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       // No commits: the implementer either moved a blocked issue to needs-info (then the next iteration takes
       // the next issue), or found nothing it could start (empty queue, or every issue waits on another open
       // one), and another pass would find the same, so the run ends.
-      const queueAfter = openIssues("Sandcastle");
-      const needsInfo = openIssues("needs-info");
-      if (queueBefore === null || queueAfter === null || needsInfo === null) {
-        // Without the queue there is no telling a hand-off from an empty backlog: stop, and exit non-zero so
-        // the nightly summary shows the run as failed rather than finished.
+      const decision = afterNoCommits(queueBefore, openIssues("Sandcastle"), openIssues("needs-info"));
+      if (decision.action === "next") {
+        console.log(`Implementation agent moved #${decision.handedOff.join(", #")} to needs-info; ${decision.left} left in the queue. Next issue.`);
+        continue;
+      }
+      if (decision.action === "fail") {
+        // Exit non-zero so the nightly summary shows the run as failed rather than finished.
         console.error("Implementation agent made no commits and gh could not read the issue queue. Stopping.");
         process.exitCode = 1;
         break;
-      }
-      const handedOff = [...queueBefore].filter((n) => !queueAfter.has(n) && needsInfo.has(n));
-      if (handedOff.length > 0 && queueAfter.size > 0) {
-        console.log(`Implementation agent moved #${handedOff.join(", #")} to needs-info; ${queueAfter.size} left in the queue. Next issue.`);
-        continue;
       }
       console.log("Implementation agent made no commits. Stopping.");
       break;
