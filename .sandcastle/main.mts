@@ -142,6 +142,26 @@ function runXreview(branch: string): string | null {
   }
 }
 
+// Token usage per phase, by billing class, so cost per completed issue can be measured.
+// Sandcastle reports the last call's snapshot; the session file holds every call for a full count.
+function logUsage(phase: string, result: { iterations: { usage?: { inputTokens: number; cacheCreationInputTokens: number; cacheReadInputTokens: number; outputTokens: number }; sessionFilePath?: string }[] }): void {
+  for (const it of result.iterations) {
+    const u = it.usage;
+    console.log(`usage ${phase}: ` + (u
+      ? `input=${u.inputTokens} cache_write=${u.cacheCreationInputTokens} cache_read=${u.cacheReadInputTokens} output=${u.outputTokens}`
+      : "not reported") + (it.sessionFilePath ? ` session=${it.sessionFilePath}` : ""));
+  }
+}
+
+// Open Sandcastle issues right now, or null when gh cannot tell.
+function queueLength(): number | null {
+  try {
+    return Number(execFileSync("gh", ["issue", "list", "--label", "Sandcastle", "--state", "open", "--limit", "100", "--json", "number", "-q", "length"], { encoding: "utf8" }).trim());
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
@@ -180,6 +200,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // branch, then hands it to the reviewer. A higher value lets the agent
     // drain the whole backlog onto this one branch in a single pass, which
     // defeats the per-issue review.
+    const queueBefore = queueLength();
     const implement = await sandbox.run({
       name: "implementer",
       maxIterations: 1,
@@ -187,10 +208,16 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       promptFile: "./.sandcastle/implement-prompt.md",
       promptArgs: { BRANCH: branch },
     });
+    logUsage("implementer", implement);
 
     if (implement.commits.length === 0) {
-      // No commits means the backlog is empty or every remaining issue is
-      // blocked — there is nothing left to implement or review, so stop.
+      // No commits: either the backlog is empty, or the implementer hit a blocked issue and moved it to
+      // needs-info. Only the first ends the run; after the second, the next iteration takes the next issue.
+      const queueAfter = queueLength();
+      if (queueBefore !== null && queueAfter !== null && queueAfter > 0 && queueAfter < queueBefore) {
+        console.log(`Implementation agent made no commits and handed off a blocked issue; ${queueAfter} left in the queue. Next issue.`);
+        continue;
+      }
       console.log("Implementation agent made no commits. Stopping.");
       break;
     }
@@ -205,7 +232,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // Phase 1. It uses the {{BRANCH}} prompt argument to inspect the right
     // branch, and either approves or makes corrections directly on the branch.
     // -----------------------------------------------------------------------
-    await sandbox.run({
+    const review = await sandbox.run({
       name: "reviewer",
       maxIterations: 1,
       agent: sandcastle.claudeCode("claude-opus-5-5"),
@@ -215,6 +242,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       },
     });
 
+    logUsage("reviewer", review);
     console.log("\nReview complete.");
 
     // -----------------------------------------------------------------------
@@ -225,7 +253,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // -----------------------------------------------------------------------
     const report = runXreview(branch);
     if (report) {
-      await sandbox.run({
+      const fix = await sandbox.run({
         name: "xreview-fixer",
         maxIterations: 1,
         agent: sandcastle.claudeCode("claude-opus-5-5"),
@@ -233,6 +261,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // The report is untrusted text: defuse the prompt's shell-expansion syntax.
         promptArgs: { BRANCH: branch, REPORT: report.replaceAll("!`", "! `") },
       });
+      logUsage("xreview-fixer", fix);
     }
     openDraftPr(branch, report ?? "xreview did not run (see the Sandcastle log); review this PR with xreview by hand.");
   } finally {
