@@ -27,6 +27,8 @@ import { availableParallelism, homedir, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { afterNoCommits } from "./queue.mts";
+import { reportPathFrom } from "./xreview-report.mts";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -115,6 +117,10 @@ async function waitForQuietHost(): Promise<void> {
 // Independent review by another model family (xreview: Codex, read-only) of the branch against
 // its issues. Runs on the host in a detached checkout; returns the report, or null when it failed.
 const XREVIEW = join(homedir(), ".claude/skills/xreview/xreview.sh");
+// xreview.sh makes up to 3 attempts of XREVIEW_TIMEOUT seconds each, sleeping 10, 20 and 30 s after failed ones.
+// The outer limit covers all of them plus 2 minutes for fetch and setup, so it never cuts the last attempt.
+const XREVIEW_ATTEMPT_S = Number(process.env.XREVIEW_TIMEOUT ?? 1200);
+const XREVIEW_TOTAL_MS = (3 * XREVIEW_ATTEMPT_S + 60 + 120) * 1000;
 
 function runXreview(branch: string): string | null {
   if (!existsSync(XREVIEW)) return null;
@@ -129,16 +135,43 @@ function runXreview(branch: string): string | null {
     const out = execFileSync("bash", [XREVIEW, BASE, ...(issues.length ? [spec] : [])], {
       cwd: checkout,
       encoding: "utf8",
-      timeout: 30 * 60_000,
+      timeout: XREVIEW_TOTAL_MS,
+      env: { ...process.env, XREVIEW_TIMEOUT: String(XREVIEW_ATTEMPT_S) },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return readFileSync(out.trim().split("\n").pop()!, "utf8");
+    const path = reportPathFrom(out, existsSync);
+    if (!path) throw new Error("xreview printed no report path");
+    return readFileSync(path, "utf8");
   } catch (error) {
     console.log(`xreview did not run: ${String(error).split("\n")[0]}`);
     return null;
   } finally {
     git("worktree", "remove", "--force", checkout);
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Token usage per phase, by billing class, so cost per completed issue can be measured.
+// Sandcastle reports the last call's snapshot; the session file holds every call for a full count.
+function logUsage(phase: string, result: sandcastle.SandboxRunResult): void {
+  for (const it of result.iterations) {
+    const u = it.usage;
+    const tokens = u
+      ? `input=${u.inputTokens} cache_write=${u.cacheCreationInputTokens} cache_read=${u.cacheReadInputTokens} output=${u.outputTokens}`
+      : "not reported";
+    const session = it.sessionFilePath ? ` session=${it.sessionFilePath}` : "";
+    console.log(`usage ${phase}: ${tokens}${session}`);
+  }
+}
+
+// Numbers of the open issues with this label, or null when gh cannot tell. Numbers, not a count: other
+// people add and close issues while an agent works, so only a specific issue's move proves a hand-off.
+function openIssues(label: string): Set<number> | null {
+  try {
+    const out = execFileSync("gh", ["issue", "list", "--label", label, "--state", "open", "--limit", "1000", "--json", "number", "-q", ".[].number"], { encoding: "utf8" });
+    return new Set(out.split("\n").filter(Boolean).map(Number));
+  } catch {
+    return null;
   }
 }
 
@@ -180,6 +213,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // branch, then hands it to the reviewer. A higher value lets the agent
     // drain the whole backlog onto this one branch in a single pass, which
     // defeats the per-issue review.
+    const queueBefore = openIssues("Sandcastle");
     const implement = await sandbox.run({
       name: "implementer",
       maxIterations: 1,
@@ -187,10 +221,23 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       promptFile: "./.sandcastle/implement-prompt.md",
       promptArgs: { BRANCH: branch },
     });
+    logUsage("implementer", implement);
 
     if (implement.commits.length === 0) {
-      // No commits means the backlog is empty or every remaining issue is
-      // blocked — there is nothing left to implement or review, so stop.
+      // No commits: the implementer either moved a blocked issue to needs-info (then the next iteration takes
+      // the next issue), or found nothing it could start (empty queue, or every issue waits on another open
+      // one), and another pass would find the same, so the run ends.
+      const decision = afterNoCommits(queueBefore, openIssues("Sandcastle"), openIssues("needs-info"));
+      if (decision.action === "next") {
+        console.log(`Implementation agent moved #${decision.handedOff.join(", #")} to needs-info; ${decision.left} left in the queue. Next issue.`);
+        continue;
+      }
+      if (decision.action === "fail") {
+        // Exit non-zero so the nightly summary shows the run as failed rather than finished.
+        console.error("Implementation agent made no commits and gh could not read the issue queue. Stopping.");
+        process.exitCode = 1;
+        break;
+      }
       console.log("Implementation agent made no commits. Stopping.");
       break;
     }
@@ -205,7 +252,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // Phase 1. It uses the {{BRANCH}} prompt argument to inspect the right
     // branch, and either approves or makes corrections directly on the branch.
     // -----------------------------------------------------------------------
-    await sandbox.run({
+    const review = await sandbox.run({
       name: "reviewer",
       maxIterations: 1,
       agent: sandcastle.claudeCode("claude-opus-5-5"),
@@ -215,6 +262,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       },
     });
 
+    logUsage("reviewer", review);
     console.log("\nReview complete.");
 
     // -----------------------------------------------------------------------
@@ -225,7 +273,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // -----------------------------------------------------------------------
     const report = runXreview(branch);
     if (report) {
-      await sandbox.run({
+      const fix = await sandbox.run({
         name: "xreview-fixer",
         maxIterations: 1,
         agent: sandcastle.claudeCode("claude-opus-5-5"),
@@ -233,6 +281,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // The report is untrusted text: defuse the prompt's shell-expansion syntax.
         promptArgs: { BRANCH: branch, REPORT: report.replaceAll("!`", "! `") },
       });
+      logUsage("xreview-fixer", fix);
     }
     openDraftPr(branch, report ?? "xreview did not run (see the Sandcastle log); review this PR with xreview by hand.");
   } finally {

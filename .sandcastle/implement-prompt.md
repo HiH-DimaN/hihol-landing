@@ -45,10 +45,10 @@ Pick the highest-priority open issue that is not blocked by another open issue.
 - Work on **one issue per iteration**. Do not attempt multiple issues in a single iteration.
 - Hand off only after the fix is committed and its checks pass.
 - Do not leave commented-out code or TODO comments in committed code.
-- If you are blocked (missing context, failing tests you cannot fix, external dependency), leave a comment on the issue, run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label needs-info`, and move on.
+- If you are blocked (missing context, failing tests you cannot fix, external dependency), leave a comment on the issue, run `gh issue edit <ID> --remove-label Sandcastle --remove-label ready-for-agent --add-label needs-info`, and stop without committing: the next issue starts on a fresh branch in a new run.
 
 # Done
 
-When all actionable issues are complete (or you are blocked on all remaining ones), or the open-issues block at the top of this prompt is empty, output the completion signal:
+Output the completion signal, without committing or changing any label, also when the list has no issue you can start (it is empty, or every issue in it is blocked by another open issue). Otherwise output it when the one issue is committed and handed off, or moved to `needs-info`:
 
 <promise>COMPLETE</promise>
