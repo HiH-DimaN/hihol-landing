@@ -156,14 +156,14 @@ test('paid full audit becomes a credited implementation stage for seven calendar
   }
 })
 
-test('privacy wording matches the form-free audit page and the real first-party AI form', async () => {
+test('privacy wording matches the form-free audit page and the real first-party forms', async () => {
   const [data, policy] = await Promise.all([
     read('app/lib/complianceData.ts'),
     read('app/components/PrivacyPolicy.tsx'),
   ])
 
   assert.match(data, /На этой странице формы нет/)
-  assert.match(policy, /На главной странице аудита форма отсутствует/i)
+  assert.match(policy, /короткая заявка на\s+главной странице/i)
   assert.match(policy, /\/ai-diagnostika/)
   assert.match(policy, /отдельн[^.]*согласи/i)
   assert.doesNotMatch(policy, /Google Forms/i)

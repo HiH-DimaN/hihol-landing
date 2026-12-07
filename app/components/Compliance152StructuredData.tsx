@@ -1,7 +1,7 @@
 import { FAQ, PRICING, SEO_152 } from '../lib/complianceData'
 import { DATE_MODIFIED, DATE_PUBLISHED, SITE_URL } from '../lib/site'
 
-// Homepage JSON-LD as a single @graph: Service, WebPage, FAQPage.
+// /audit-152-fz JSON-LD as a single @graph: Service, WebPage, FAQPage.
 // Person (@id ".../#person") and the business entity (ProfessionalService,
 // @id ".../#business") are published site-wide by components/StructuredData.tsx
 // and are referenced here by @id, never duplicated - two nodes describing the
@@ -10,14 +10,15 @@ import { DATE_MODIFIED, DATE_PUBLISHED, SITE_URL } from '../lib/site'
 // Review/AggregateRating are intentionally absent until real reviews exist.
 const ORG_ID = `${SITE_URL}/#business`
 const PERSON_ID = `${SITE_URL}/#person`
-const SERVICE_ID = `${SITE_URL}/#service-152fz`
-const PAGE_ID = `${SITE_URL}/#page`
+const PAGE_URL = `${SITE_URL}/audit-152-fz`
+const SERVICE_ID = `${PAGE_URL}#service-152fz`
+const PAGE_ID = `${PAGE_URL}#page`
 
 function offerPrice(price: string): string {
   return price.replace(/[^0-9]/g, '')
 }
 
-export default function HomeStructuredData() {
+export default function Compliance152StructuredData() {
   const service = {
     '@type': 'Service',
     '@id': SERVICE_ID,
@@ -52,7 +53,7 @@ export default function HomeStructuredData() {
     '@id': PAGE_ID,
     name: SEO_152.title,
     description: SEO_152.description,
-    url: SITE_URL,
+    url: PAGE_URL,
     inLanguage: 'ru-RU',
     datePublished: DATE_PUBLISHED,
     dateModified: DATE_MODIFIED,

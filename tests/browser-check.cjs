@@ -3,7 +3,7 @@ const { networkInterfaces } = require('node:os')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
 
-const target = process.env.TARGET_URL || 'http://127.0.0.1:3100/'
+const target = process.env.TARGET_URL || 'http://127.0.0.1:3100/audit-152-fz'
 const evidenceDir = path.resolve(
   process.env.EVIDENCE_DIR || '.itd-memory/evidence/browser',
 )

@@ -1,0 +1,168 @@
+// Home page `/` sells automation to trade companies (issue #42); 152-FZ lives at /audit-152-fz.
+// Tests on out/ need `npm run build` first.
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+const root = process.cwd()
+const read = (p) => readFileSync(path.join(root, p), 'utf8')
+const out = (p) => {
+  const file = path.join(root, 'out', p)
+  assert.ok(existsSync(file), `missing build artifact out/${p}: run npm run build`)
+  return readFileSync(file, 'utf8')
+}
+
+function jsonLd(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)]
+    .map((match) => JSON.parse(match[1]))
+    .flatMap((schema) => (Array.isArray(schema['@graph']) ? schema['@graph'] : [schema]))
+}
+
+const canonical = (html) => html.match(/<link rel="canonical" href="([^"]*)"/)?.[1]
+
+// Visible text plus attribute values, without scripts' JSON payload noise from Next.
+const pageText = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (tag) => (tag.includes('application/ld+json') ? tag : ''))
+
+test('home page sells automation for trade companies with open prices', () => {
+  const html = out('index.html')
+  assert.match(html, /<h1[^>]*>Автоматизация закупок и учёта для торговых компаний<\/h1>/)
+  for (const text of [
+    'Убираю ручной ввод счетов, заказов и сверок. Пилот на одном процессе за 2 недели, дальше — постоянное сопровождение. Код и доступы остаются у вас.',
+    'более 25 тыс.',
+    '99,7%',
+    '28% → 53%',
+    'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
+    'Разбор процесса',
+    'Бесплатно',
+    '30 минут',
+    '60–90 тыс. ₽',
+    '150–200 тыс. ₽/мес',
+    '8–10 ч в неделю, минимум 3 месяца',
+    '120–180 тыс. ₽',
+    'Что входит в сопровождение',
+    'реакция на сбой — в течение рабочего дня',
+    'после первых 3 месяцев можно выйти с уведомлением за 30 дней',
+    'Разобрать процесс в Telegram',
+    'Скачать кейс (PDF)',
+  ]) assert.ok(html.includes(text), `home page misses: ${text}`)
+  assert.match(html, /href="https:\/\/t\.me\/dmitry_hihol\?text=[^"]+"/)
+  assert.match(html, /href="\/case_trade_automation_hihol\.pdf"/)
+  assert.equal(canonical(html), 'https://hihol.ru')
+})
+
+test('home sections follow the agreed order', () => {
+  const html = out('index.html')
+  const ids = ['hero', 'pains', 'case', 'how', 'retainer', 'author', 'faq', 'contact']
+  const positions = ids.map((id) => html.indexOf(`id="${id}"`))
+  positions.forEach((pos, i) => assert.ok(pos > 0, `section #${ids[i]} missing`))
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions)
+})
+
+test('home main menu no longer links AI and niche pages; the footer does', () => {
+  const html = out('index.html')
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'))
+  assert.doesNotMatch(header, /href="\/ai/)
+  assert.doesNotMatch(header, /href="\/b2b-automation"/)
+  const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'))
+  assert.match(footer, /Другие услуги/)
+  for (const href of ['/ai', '/audit-152-fz', '/b2b-automation', '/voice-bot']) {
+    assert.match(footer, new RegExp(`href="${href}"`), `footer misses ${href}`)
+  }
+})
+
+test('home JSON-LD offers every step with its price range', () => {
+  const services = jsonLd(out('index.html')).filter((s) => s['@type'] === 'Service')
+  assert.equal(services.length, 1)
+  const offers = Object.fromEntries(services[0].offers.map((o) => [o.name, o]))
+  assert.equal(offers['Разбор процесса'].price, '0')
+  const range = (name) => [offers[name].priceSpecification.minPrice, offers[name].priceSpecification.maxPrice]
+  assert.deepEqual(range('Пилот на одном процессе'), [60000, 90000])
+  assert.deepEqual(range('Сопровождение'), [150000, 200000])
+  assert.deepEqual(range('Разовый проект'), [120000, 180000])
+})
+
+test('152-FZ audit moved to /audit-152-fz with its metadata and schema', () => {
+  const html = out('audit-152-fz.html')
+  assert.equal(canonical(html), 'https://hihol.ru/audit-152-fz')
+  const services = jsonLd(html).filter((s) => s['@type'] === 'Service')
+  assert.equal(services.length, 1)
+  assert.equal(services[0].serviceType, 'Аудит сайта на соответствие 152-ФЗ')
+  assert.equal(services[0]['@id'], 'https://hihol.ru/audit-152-fz#service-152fz')
+})
+
+test('every "Проверка 152-ФЗ" link points to /audit-152-fz', () => {
+  const pages = readdirSync(path.join(root, 'out'), { recursive: true }).filter((n) => n.endsWith('.html'))
+  for (const page of pages) {
+    const html = out(page)
+    for (const match of html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>(?:(?!<\/a>).)*?(?:Проверка 152-ФЗ|>152-ФЗ<)/g)) {
+      assert.equal(match[1], '/audit-152-fz', `${page}: 152-ФЗ link goes to ${match[1]}`)
+    }
+  }
+})
+
+test('/avtomatizaciya-ucheta stays but points its canonical to / and leaves the sitemap', () => {
+  assert.equal(canonical(out('avtomatizaciya-ucheta.html')), 'https://hihol.ru')
+  const sitemap = out('sitemap.xml')
+  assert.doesNotMatch(sitemap, /avtomatizaciya-ucheta/)
+  assert.match(sitemap, /<loc>https:\/\/hihol\.ru\/audit-152-fz<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/hihol\.ru<\/loc>|<loc>https:\/\/hihol\.ru\/<\/loc>/)
+})
+
+test('no page names the case client region, buy-out wording or exact volumes', () => {
+  const banned = [/Европ/i, /европейск/i, /выкуп/i, /22 тыс/i, /27 тыс/i, /22 тысяч/i, /27 тысяч/i]
+  const files = readdirSync(path.join(root, 'out'), { recursive: true }).filter((n) => /\.(html|txt|xml)$/.test(n))
+  assert.ok(files.length > 10)
+  for (const file of files) {
+    const text = pageText(out(file))
+    for (const word of banned) assert.doesNotMatch(text, word, `out/${file} contains ${word}`)
+  }
+  for (const source of ['app/lib/nichePages.ts', 'app/lib/aiData.ts', 'app/lib/tradeHomeData.ts', 'scripts/generate_trade_case_pdf.py', 'public/llms.txt']) {
+    for (const word of banned) assert.doesNotMatch(read(source), word, `${source} contains ${word}`)
+  }
+})
+
+test('the niche proof block repeats the agreed case wording and figures', () => {
+  const niche = read('app/lib/nichePages.ts')
+  assert.match(niche, /TRADE_CASE/)
+  const html = out('avtomatizaciya-ucheta.html')
+  for (const value of ['более 25 тыс.', '99,7%', '28% → 53%']) assert.ok(html.includes(value), value)
+})
+
+test('case PDF: generator repeats the page figures and the committed PDF has 2 pages', () => {
+  const generator = read('scripts/generate_trade_case_pdf.py')
+  assert.match(generator, /EXPECTED_PAGES = 2/)
+  for (const text of [
+    'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
+    'более 25 тыс.',
+    '99,7%',
+    '28% → 53%',
+    '60–90 тыс. ₽',
+    '150–200 тыс. ₽/мес',
+    '120–180 тыс. ₽',
+  ]) assert.ok(generator.includes(text), `PDF generator misses: ${text}`)
+  const pdf = readFileSync(path.join(root, 'public/case_trade_automation_hihol.pdf'))
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 2)
+})
+
+test('short form posts to /api/leads with the agreed defaults and goals', () => {
+  const form = read('app/components/trade/TradeLeadForm.tsx')
+  const data = read('app/lib/tradeHomeData.ts')
+  assert.match(form, /fetch\('\/api\/leads'/)
+  assert.match(data, /TRADE_LEAD_SOURCE = 'trade-home'/)
+  assert.match(data, /TRADE_LEAD_UNKNOWN = 'пока не знаю'/)
+  for (const field of ['frequency', 'time_spent', 'budget']) assert.match(form, new RegExp(`${field}: TRADE_LEAD_UNKNOWN`))
+  for (const goal of ['trade_tg_hero', 'trade_tg_footer', 'trade_form_submit', 'trade_pdf_download']) assert.match(data, new RegExp(`'${goal}'`))
+  // backend accepts the defaults without a schema change
+  const schemas = read('backend/app/schemas.py')
+  assert.ok((schemas.match(/"пока не знаю"/g) ?? []).length >= 3)
+})
+
+test('llms.txt and the policy describe the new home page', () => {
+  const llms = read('public/llms.txt')
+  assert.match(llms, /Автоматизация закупок и учёта для торговых компаний: https:\/\/hihol\.ru\//)
+  assert.match(llms, /Проверка сайта по 152-ФЗ: https:\/\/hihol\.ru\/audit-152-fz/)
+  const policy = read('app/components/PrivacyPolicy.tsx')
+  assert.doesNotMatch(policy, /На главной странице аудита форм/)
+})

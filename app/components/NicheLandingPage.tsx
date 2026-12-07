@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import type { NichePage } from '../lib/nichePages'
+import type { Faq } from '../lib/faqs'
+import type { NicheAuthor, NichePage } from '../lib/nichePages'
 import { aiIntakeHref } from '../lib/aiIntakeData'
 import { DATE_MODIFIED, DATE_PUBLISHED, SITE_NAME, SITE_URL, TELEGRAM_URL } from '../lib/site'
 import SiteFooter from './SiteFooter'
@@ -115,7 +116,7 @@ function NicheProofSection({ page }: { page: NichePage }) {
       <div className="mx-auto max-w-[1120px]">
         <h2 className="text-3xl font-semibold md:text-4xl">{title}</h2>
         <p className="mt-5 max-w-3xl text-lg leading-relaxed text-[var(--text-muted)]">{lead}</p>
-        <dl className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <div key={item.value} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
               <dt className="text-3xl font-semibold text-[var(--accent-text)]">{item.value}</dt>
@@ -129,11 +130,11 @@ function NicheProofSection({ page }: { page: NichePage }) {
   )
 }
 
-function NicheAuthorSection({ page }: { page: NichePage }) {
-  if (!page.author) return null
-  const { title, name, role, text, points } = page.author
+export function AuthorSection({ author, id }: { author?: NicheAuthor; id?: string }) {
+  if (!author) return null
+  const { title, name, role, text, points } = author
   return (
-    <section className="border-b border-[var(--border)] px-4 py-16 sm:px-6 sm:py-20">
+    <section id={id} className="border-b border-[var(--border)] px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-[1120px]">
         <h2 className="text-3xl font-semibold md:text-4xl">{title}</h2>
         <div className="mt-8 flex flex-col gap-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:flex-row sm:gap-8 sm:p-8">
@@ -184,13 +185,13 @@ function NicheValueCards({ page }: { page: NichePage }) {
   )
 }
 
-function NicheFaq({ page }: { page: NichePage }) {
+export function FaqSection({ faq, id }: { faq: Faq[]; id?: string }) {
   return (
-    <section className="border-y border-[var(--border)] bg-[var(--surface-2)] px-4 py-16 sm:px-6 sm:py-20">
+    <section id={id} className="border-y border-[var(--border)] bg-[var(--surface-2)] px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-[1120px]">
         <h2 className="text-3xl font-semibold md:text-4xl">Частые вопросы</h2>
         <div className="mt-8 grid gap-3 lg:grid-cols-2 lg:items-start">
-          {page.faq.map((item) => <details key={item.q} className="group rounded-xl border border-[var(--border)] bg-[var(--surface)]"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden"><span>{item.q}</span><span className="text-2xl text-[var(--accent-text)] transition group-open:rotate-45">+</span></summary><div className="border-t border-[var(--border)] px-5 pb-5 pt-4 leading-relaxed text-[var(--text-muted)]">{item.a}</div></details>)}
+          {faq.map((item) => <details key={item.q} className="group rounded-xl border border-[var(--border)] bg-[var(--surface)]"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden"><span>{item.q}</span><span className="text-2xl text-[var(--accent-text)] transition group-open:rotate-45">+</span></summary><div className="border-t border-[var(--border)] px-5 pb-5 pt-4 leading-relaxed text-[var(--text-muted)]">{item.a}</div></details>)}
         </div>
       </div>
     </section>
@@ -213,9 +214,9 @@ export default function NicheLandingPage({ page }: { page: NichePage }) {
         <NicheStructuredData page={page} />
         <NicheHero page={page} />
         <NicheProofSection page={page} />
-        <NicheAuthorSection page={page} />
+        <AuthorSection author={page.author} />
         <NicheValueCards page={page} />
-        <NicheFaq page={page} />
+        <FaqSection faq={page.faq} />
         <NicheFinalCta page={page} />
       </main>
       <SiteFooter direction="ai" />

@@ -472,7 +472,7 @@ export const SEO_152 = {
   title: 'Аудит по 152-ФЗ: сайт, CRM, чат-боты, AI - HIHOL',
   description:
     'Аудит контура персональных данных по 152-ФЗ: формы, cookie, политика, маршрут данных до CRM, чат-боты и AI. Отчет с доказательствами, приоритетами и планом исправления.',
-  canonical: 'https://hihol.ru/',
+  canonical: 'https://hihol.ru/audit-152-fz',
 }
 
 // Plural helper for the self-check result ("1 признак", "2 признака", "5 признаков").

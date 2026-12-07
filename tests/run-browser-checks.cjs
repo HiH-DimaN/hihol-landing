@@ -6,7 +6,8 @@ const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
 const checks = [
-  { script: 'browser-check.cjs', route: '/' },
+  { script: 'trade-home-browser-check.cjs', route: '/' },
+  { script: 'browser-check.cjs', route: '/audit-152-fz' },
   { script: 'ai-browser-check.cjs', route: '/ai' },
   { script: 'ai-intake-browser-check.cjs', route: '/ai-diagnostika?src=browser&ctx=ai-crm' },
 ]

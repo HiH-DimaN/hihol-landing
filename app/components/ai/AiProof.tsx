@@ -9,7 +9,7 @@ export default function AiProof() {
   return (
     <section id="proof" className="mx-auto max-w-[1120px] px-4 py-16 sm:px-6 sm:py-20">
       <AiSectionHeading eyebrow={AI_PROOF.eyebrow} title={AI_PROOF.title} text={AI_PROOF.text} />
-      <dl className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {PROOF_ITEMS.map((item) => (
           <div key={item.value} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
             <dt className="text-3xl font-semibold text-[var(--accent-text)]">{item.value}</dt>

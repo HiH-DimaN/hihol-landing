@@ -6,7 +6,7 @@ import { DATE_MODIFIED, DATE_PUBLISHED, SITE_NAME, SITE_URL } from './site'
 // card without fetching the image first. The root `opengraph-image.tsx` file
 // convention emits these automatically, but only for `/` - nested routes have
 // to declare them.
-const OG_IMAGE_ALT = 'Проверка сайта на соответствие 152-ФЗ - HIHOL'
+const OG_IMAGE_ALT = 'Автоматизация закупок и учёта для торговых компаний - HIHOL'
 
 export const OG_IMAGE = {
   url: '/opengraph-image',
@@ -34,12 +34,16 @@ export function getPageMetadata({
   title,
   description,
   slug = '',
+  canonical,
 }: {
   title: string
   description: string
   slug?: string
+  /** Canonical URL when it differs from the page's own address. */
+  canonical?: string
 }): Metadata {
-  const url = slug ? `${SITE_URL}/${slug}` : SITE_URL
+  const ownUrl = slug ? `${SITE_URL}/${slug}` : SITE_URL
+  const url = canonical ?? ownUrl
   const fullTitle = `${with2026(title)} — ${SITE_NAME}`
 
   return {
@@ -75,5 +79,6 @@ export function getNicheMetadata(page: NichePage): Metadata {
     title: page.title,
     description: page.description,
     slug: page.slug,
+    canonical: page.canonical,
   })
 }

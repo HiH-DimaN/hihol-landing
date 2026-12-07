@@ -6,9 +6,9 @@ import StructuredData from './components/StructuredData'
 import { SITE_NAME, SITE_URL } from './lib/site'
 
 const siteUrl = SITE_URL
-const title = `Аудит по 152-ФЗ: сайт, CRM, чат-боты, AI - ${SITE_NAME}`
+const title = `Автоматизация закупок и учёта для торговых компаний — ${SITE_NAME}`
 const description =
-  'Аудит контура персональных данных по 152-ФЗ: формы, cookie, политика, маршрут данных до CRM, чат-боты и AI. Отчет с доказательствами и планом исправления. Первые 2 наблюдения - бесплатно.'
+  'Убираю ручной ввод счетов, заказов и сверок в торговых компаниях. Пилот на одном процессе за 2 недели, дальше — постоянное сопровождение. Код и доступы остаются у вас.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
