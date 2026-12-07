@@ -132,13 +132,21 @@ export default function TradeLeadForm() {
     }
     setStatus('sending')
     setMessage('')
+    let id: number
     try {
-      setLeadId(await sendLead(values))
-      setStatus('success')
-      trackGoal(TRADE_GOALS.formSubmit)
+      id = await sendLead(values)
     } catch (error) {
       setStatus('error')
       setMessage(error instanceof Error ? error.message : 'Не удалось отправить заявку.')
+      return
+    }
+    setLeadId(id)
+    setStatus('success')
+    // The lead is saved: a failing analytics call must not show an error and invite a duplicate.
+    try {
+      trackGoal(TRADE_GOALS.formSubmit)
+    } catch {
+      // ignore
     }
   }
 

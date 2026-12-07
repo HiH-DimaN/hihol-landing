@@ -126,7 +126,15 @@ test('the niche proof block repeats the agreed case wording and figures', () => 
   const niche = read('app/lib/nichePages.ts')
   assert.match(niche, /TRADE_CASE/)
   const html = out('avtomatizaciya-ucheta.html')
-  for (const value of ['более 25 тыс.', '99,7%', '28% → 53%']) assert.ok(html.includes(value), value)
+  const start = html.indexOf('Кейс: торговая группа</h2>')
+  assert.ok(start > 0, 'proof block heading missing')
+  const proof = html.slice(start, html.indexOf('</dl>', start))
+  const pairs = [...proof.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]])
+  assert.deepEqual(pairs, [
+    ['более 25 тыс.', 'счетов в месяц'],
+    ['99,7%', 'сверяются автоматически'],
+    ['28% → 53%', 'доля автозакупки за два месяца'],
+  ])
 })
 
 test('case PDF: generator repeats the page figures and the committed PDF has 2 pages', () => {
@@ -154,9 +162,14 @@ test('short form posts to /api/leads with the agreed defaults and goals', () => 
   assert.match(data, /TRADE_LEAD_UNKNOWN = 'пока не знаю'/)
   for (const field of ['frequency', 'time_spent', 'budget']) assert.match(form, new RegExp(`${field}: TRADE_LEAD_UNKNOWN`))
   for (const goal of ['trade_tg_hero', 'trade_tg_footer', 'trade_form_submit', 'trade_pdf_download']) assert.match(data, new RegExp(`'${goal}'`))
-  // backend accepts the defaults without a schema change
+  // backend accepts the defaults without a schema change: each of the three
+  // Literal ranges lists «пока не знаю» (backend/tests/test_leads.py posts the real body)
   const schemas = read('backend/app/schemas.py')
-  assert.ok((schemas.match(/"пока не знаю"/g) ?? []).length >= 3)
+  for (const name of ['Frequency', 'TimeSpent', 'Budget']) {
+    const block = schemas.match(new RegExp(`^${name} = Literal\\[([\\s\\S]*?)^\\]`, 'm'))?.[1]
+    assert.ok(block, `${name} Literal not found`)
+    assert.match(block, /^\s*"пока не знаю",/m, `${name} does not accept «пока не знаю»`)
+  }
 })
 
 test('llms.txt and the policy describe the new home page', () => {

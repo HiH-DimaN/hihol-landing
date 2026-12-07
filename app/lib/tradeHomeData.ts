@@ -59,6 +59,10 @@ export type TradeStep = {
   price: string
   terms: string
   text: string
+  /** Bounds in rubles for JSON-LD; `price` is the visible text of the same range. */
+  minPrice: number
+  maxPrice: number
+  monthly?: boolean
 }
 
 export const TRADE_STEPS: TradeStep[] = [
@@ -67,22 +71,34 @@ export const TRADE_STEPS: TradeStep[] = [
     price: 'Бесплатно',
     terms: '30 минут',
     text: 'Созваниваемся, вы показываете один процесс. Говорю, что можно убрать, сколько это сэкономит и с чего начать пилот.',
+    minPrice: 0,
+    maxPrice: 0,
   },
   {
     name: 'Пилот на одном процессе',
     price: '60–90 тыс. ₽',
     terms: '2 недели',
     text: 'Автоматизирую один процесс до работающего результата на ваших данных. Цена фиксируется до старта. По итогам решаете, продолжать ли.',
+    minPrice: 60000,
+    maxPrice: 90000,
   },
   {
     name: 'Сопровождение',
     price: '150–200 тыс. ₽/мес',
     terms: '8–10 ч в неделю, минимум 3 месяца',
     text: 'Постоянно развиваю и поддерживаю автоматизацию: следующий процесс, доработки, реакция на сбои.',
+    minPrice: 150000,
+    maxPrice: 200000,
+    monthly: true,
   },
 ]
 
-export const TRADE_ONE_OFF = 'Если постоянная работа не нужна — разовый проект на один процесс: 120–180 тыс. ₽, цена фиксируется до старта.'
+export const TRADE_ONE_OFF = {
+  name: 'Разовый проект',
+  text: 'Если постоянная работа не нужна — разовый проект на один процесс: 120–180 тыс. ₽, цена фиксируется до старта.',
+  minPrice: 120000,
+  maxPrice: 180000,
+}
 
 export const TRADE_RETAINER = {
   title: 'Что входит в сопровождение',

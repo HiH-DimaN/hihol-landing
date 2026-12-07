@@ -130,7 +130,7 @@ function HowWeWork() {
           </li>
         ))}
       </ol>
-      <p className="mt-6 leading-relaxed text-[var(--text-muted)]">{TRADE_ONE_OFF}</p>
+      <p className="mt-6 leading-relaxed text-[var(--text-muted)]">{TRADE_ONE_OFF.text}</p>
       </div>
     </section>
   )

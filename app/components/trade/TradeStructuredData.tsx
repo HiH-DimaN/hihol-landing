@@ -1,5 +1,5 @@
 import { DATE_MODIFIED, DATE_PUBLISHED, SITE_URL } from '../../lib/site'
-import { TRADE_FAQ, TRADE_HERO, TRADE_SEO } from '../../lib/tradeHomeData'
+import { TRADE_FAQ, TRADE_HERO, TRADE_ONE_OFF, TRADE_SEO, TRADE_STEPS, type TradeStep } from '../../lib/tradeHomeData'
 
 // Home page JSON-LD as one @graph: Service (one Offer per step), WebPage, FAQPage.
 // Person and the business entity are published site-wide (components/StructuredData.tsx)
@@ -9,7 +9,9 @@ const ORG_ID = `${SITE_URL}/#business`
 const SERVICE_ID = `${SITE_URL}/#service-trade`
 const PAGE_ID = `${SITE_URL}/#page`
 
-function rangeOffer(name: string, minPrice: number, maxPrice: number, unitText?: string) {
+function offer({ name, minPrice, maxPrice, monthly }: Pick<TradeStep, 'name' | 'minPrice' | 'maxPrice' | 'monthly'>) {
+  if (maxPrice === 0) return { '@type': 'Offer', name, price: '0', priceCurrency: 'RUB' }
+  const unitText = monthly ? 'MON' : undefined
   return {
     '@type': 'Offer',
     name,
@@ -34,12 +36,7 @@ export default function TradeStructuredData() {
     areaServed: { '@type': 'Country', name: 'RU' },
     provider: { '@id': PERSON_ID },
     url: TRADE_SEO.canonical,
-    offers: [
-      { '@type': 'Offer', name: 'Разбор процесса', price: '0', priceCurrency: 'RUB' },
-      rangeOffer('Пилот на одном процессе', 60000, 90000),
-      rangeOffer('Сопровождение', 150000, 200000, 'MON'),
-      rangeOffer('Разовый проект', 120000, 180000),
-    ],
+    offers: [...TRADE_STEPS, TRADE_ONE_OFF].map(offer),
   }
   const webPage = {
     '@type': 'WebPage',

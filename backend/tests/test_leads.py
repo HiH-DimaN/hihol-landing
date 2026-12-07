@@ -163,3 +163,20 @@ def test_telegram_notification_contains_no_lead_pii():
     assert "guide · kak-vnedrit-rag" in message
     for secret in ["Иван", "ivan@example.com", "Ромашка", "Секретный", "NDA", "150–320"]:
         assert secret not in message
+
+
+async def test_trade_home_short_form_payload_is_accepted(client):
+    # The short form on `/` (app/components/trade/TradeLeadForm.tsx) does not ask
+    # frequency, time spent or budget and sends «пока не знаю» for all three.
+    payload = valid_payload(
+        frequency="пока не знаю",
+        time_spent="пока не знаю",
+        budget="пока не знаю",
+        current_tools=None,
+        constraints=None,
+        source="trade-home",
+        service_context=None,
+    )
+    response = await client.post("/leads", json=payload)
+    assert response.status_code == 200
+    assert response.json()["id"] > 0
