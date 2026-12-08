@@ -67,7 +67,7 @@ test('static export preserves the AI solutions contract', () => {
   assert.match(html, /AI-автоматизация бизнес-процессов под ключ/)
   assert.match(html, /Автоматизация B2B-процессов/)
   assert.match(html, /Цифры из работающих систем/)
-  assert.match(html, /href="\/avtomatizaciya-ucheta"/)
+  assert.match(html, /99,7%/)
   assert.match(html, /https:\/\/t\.me\/dmitry_hihol/)
   assert.match(html, /"@type":"Service"/)
   assert.match(html, /"@type":"BreadcrumbList"/)
@@ -78,7 +78,7 @@ test('static export preserves the privacy policy contract', () => {
 
   assert.match(html, /Политика обработки персональных данных/)
   assert.match(html, /Хихол Дмитрий/)
-  assert.match(html, /19 июля 2026 г\./)
+  assert.match(html, /7 декабря 2026 г\./)
   assert.match(html, /12\. Заключительные положения/)
   assert.doesNotMatch(html, /Google LLC|Google Forms/)
 })

@@ -20,12 +20,12 @@ export default function AiHeader({ linkSectionsToHub = false }: { linkSectionsTo
               {item.label}
             </Link>
           ))}
-          <Link href="/" className="text-sm font-medium text-[var(--accent-text)] hover:text-[var(--text)]">
+          <Link href="/audit-152-fz" className="text-sm font-medium text-[var(--accent-text)] hover:text-[var(--text)]">
             Проверка 152-ФЗ
           </Link>
         </div>
         <Link
-          href="/"
+          href="/audit-152-fz"
           className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--accent-text)] lg:hidden"
         >
           152-ФЗ

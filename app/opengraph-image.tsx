@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og'
 
 export const runtime = 'nodejs'
-export const alt = 'Проверка сайта на соответствие 152-ФЗ - HIHOL'
+export const alt = 'Автоматизация закупок и учёта для торговых компаний - HIHOL'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -34,8 +34,8 @@ function OgBrand() {
 function OgHeadline() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      <div style={{ fontSize: '84px', fontWeight: 800, lineHeight: 1.02, color: '#e8eaed' }}>
-        Website 152-FZ compliance audit
+      <div style={{ fontSize: '68px', fontWeight: 800, lineHeight: 1.05, color: '#e8eaed' }}>
+        Purchasing and accounting automation for trade companies
       </div>
       <div
         style={{
@@ -46,7 +46,7 @@ function OgHeadline() {
           maxWidth: '960px',
         }}
       >
-        Cookie, policy, forms, chat-bots - report in 24 hours
+        Invoices, orders, reconciliations - no manual entry
       </div>
     </div>
   )
@@ -55,7 +55,7 @@ function OgHeadline() {
 function OgProofs() {
   return (
     <div style={{ display: 'flex', gap: '16px', fontSize: '24px' }}>
-      {['First 2 issues free', 'KoAP article refs', 'Fix plan'].map((text) => (
+      {['2-week pilot', 'Ongoing support', 'Your code, your access'].map((text) => (
         <span
           key={text}
           style={{

@@ -15,6 +15,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: `${SITE_URL}/audit-152-fz`,
+      lastModified,
+      changeFrequency: 'monthly',
+      priority: 0.9,
+    },
+    {
       url: `${SITE_URL}/ai`,
       lastModified,
       changeFrequency: 'monthly',
@@ -32,7 +38,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.85,
     },
-    ...nichePageList.map((page) => ({
+    // A niche whose canonical points elsewhere is not a page of its own for search engines.
+    ...nichePageList.filter((page) => !page.canonical).map((page) => ({
       url: `${SITE_URL}/${page.slug}`,
       lastModified,
       changeFrequency: 'monthly' as const,

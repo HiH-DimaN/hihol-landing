@@ -30,7 +30,7 @@ test('AI hub restores the complete conversion architecture', async () => {
     'Пилот',
     'Запуск',
     'Цифры из работающих систем',
-    '/avtomatizaciya-ucheta',
+    "linkHref: '/'",
     '50–320 тыс. ₽',
   ]) assert.match(data, new RegExp(fact))
 })
@@ -44,8 +44,8 @@ test('public proof shows the measured results of the trade page and no own produ
   // One source of truth for the figures: the trade automation page.
   assert.match(proof, /nichePages\.tradeAutomation\.proof/)
   assert.match(proof, /AI_PROOF\.linkHref/)
-  assert.match(proof, /lg:grid-cols-4/)
-  assert.match(data, /linkHref: '\/avtomatizaciya-ucheta'/)
+  assert.match(proof, /lg:grid-cols-3/)
+  assert.match(data, /linkHref: '\/'/)
   for (const removed of [/Product Factory OS/, /Skutr Docs/, /НейроЭксперт/, /AI_PRODUCTS/]) {
     assert.doesNotMatch(data, removed)
     assert.doesNotMatch(proof, removed)
