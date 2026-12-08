@@ -42,7 +42,6 @@ test('home page sells automation for trade companies with open prices', () => {
     '120–180 тыс. ₽',
     'Что входит в постоянную разработку',
     'каждый месяц — следующий процесс в работу или доработка сделанного',
-    'Цифры — из рабочих замеров сентября–ноября 2026 года.',
     'реакция на сбой — в течение рабочего дня',
     'после первых 3 месяцев можно выйти с уведомлением за 30 дней',
     'Разобрать процесс в Telegram',
@@ -187,16 +186,18 @@ test('llms.txt and the policy describe the new home page', () => {
 function agreedCase() {
   const source = read('app/lib/tradeHomeData.ts')
   const client = source.match(/^\s*client: '([^']+)'/m)?.[1]
+  const note = source.match(/^\s*note: '([^']+)'/m)?.[1]
+  assert.ok(note, 'TRADE_CASE.note not found')
   const figures = [...source.matchAll(/\{ value: '([^']+)', label: '([^']+)' \}/g)].map((m) => [m[1], m[2]])
   assert.ok(client, 'TRADE_CASE.client not found')
   assert.equal(figures.length, 3, 'TRADE_CASE.figures not found')
-  return { client, figures }
+  return { client, figures, note }
 }
 
 const visibleText = (html) => pageText(html).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&')
 
 test('every surface that shows the case repeats the agreed wording verbatim', () => {
-  const { client, figures } = agreedCase()
+  const { client, figures, note } = agreedCase()
   const surfaces = {
     'public/llms.txt': read('public/llms.txt'),
     'scripts/generate_trade_case_pdf.py': read('scripts/generate_trade_case_pdf.py'),
@@ -205,6 +206,7 @@ test('every surface that shows the case repeats the agreed wording verbatim', ()
   }
   for (const [name, text] of Object.entries(surfaces)) {
     assert.ok(text.includes(client), `${name}: client wording differs from TRADE_CASE.client`)
+    assert.ok(text.includes(note), `${name}: missing TRADE_CASE.note`)
     for (const [value, label] of figures) {
       assert.ok(text.includes(value), `${name}: missing figure ${value}`)
       assert.ok(text.includes(label), `${name}: missing label «${label}» for ${value}`)
@@ -212,13 +214,16 @@ test('every surface that shows the case repeats the agreed wording verbatim', ()
   }
 })
 
+// llms.txt: the header, the short description and the trade section; other offers keep their own wording.
+const tradeSections = (llms) => [llms.slice(0, llms.indexOf('## Основные страницы')), llms.slice(llms.indexOf('## Автоматизация для торговых компаний'), llms.indexOf('## Аудит сайта по 152-ФЗ'))].join('\n')
+
 // Issue #44: the third step is «Постоянная разработка», sold without hours; the case figure is 28% → 54%.
 test('trade offer surfaces drop «сопровождение», hours and the old figures', () => {
   const banned = [/сопровожд(?!ение после аудита)/i, /8–10 ч/, /53%/, /август/i]
   const surfaces = {
     'out/index.html': pageText(out('index.html')),
     'out/avtomatizaciya-ucheta.html': pageText(out('avtomatizaciya-ucheta.html')),
-    'public/llms.txt': read('public/llms.txt'),
+    'public/llms.txt (trade sections)': tradeSections(read('public/llms.txt')),
     'scripts/generate_trade_case_pdf.py': read('scripts/generate_trade_case_pdf.py'),
     'app/layout.tsx': read('app/layout.tsx'),
   }
@@ -226,5 +231,8 @@ test('trade offer surfaces drop «сопровождение», hours and the ol
     for (const word of banned) assert.doesNotMatch(text, word, `${name} contains ${word}`)
   }
   assert.match(read('scripts/generate_trade_case_pdf.py'), /Постоянная разработка/)
+  const html = out('index.html')
+  const caseBlock = html.slice(html.indexOf('id="case"'), html.indexOf('id="how"'))
+  assert.ok(caseBlock.includes('Цифры — из рабочих замеров сентября–ноября 2026 года.'), 'measurement note must sit in #case')
   assert.match(read('public/llms.txt'), /Постоянная разработка — 150–200 тыс\. ₽ в месяц/)
 })
