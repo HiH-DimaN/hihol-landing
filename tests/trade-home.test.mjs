@@ -179,3 +179,33 @@ test('llms.txt and the policy describe the new home page', () => {
   const policy = read('app/components/PrivacyPolicy.tsx')
   assert.doesNotMatch(policy, /На главной странице аудита форм/)
 })
+
+// The case wording is agreed with the client: every surface repeats it verbatim, never a paraphrase.
+// Source of truth is TRADE_CASE in app/lib/tradeHomeData.ts.
+function agreedCase() {
+  const source = read('app/lib/tradeHomeData.ts')
+  const client = source.match(/^\s*client: '([^']+)'/m)?.[1]
+  const figures = [...source.matchAll(/\{ value: '([^']+)', label: '([^']+)' \}/g)].map((m) => [m[1], m[2]])
+  assert.ok(client, 'TRADE_CASE.client not found')
+  assert.equal(figures.length, 3, 'TRADE_CASE.figures not found')
+  return { client, figures }
+}
+
+const visibleText = (html) => pageText(html).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&')
+
+test('every surface that shows the case repeats the agreed wording verbatim', () => {
+  const { client, figures } = agreedCase()
+  const surfaces = {
+    'public/llms.txt': read('public/llms.txt'),
+    'scripts/generate_trade_case_pdf.py': read('scripts/generate_trade_case_pdf.py'),
+    'out/index.html': visibleText(out('index.html')),
+    'out/avtomatizaciya-ucheta.html': visibleText(out('avtomatizaciya-ucheta.html')),
+  }
+  for (const [name, text] of Object.entries(surfaces)) {
+    assert.ok(text.includes(client), `${name}: client wording differs from TRADE_CASE.client`)
+    for (const [value, label] of figures) {
+      assert.ok(text.includes(value), `${name}: missing figure ${value}`)
+      assert.ok(text.includes(label), `${name}: missing label «${label}» for ${value}`)
+    }
+  }
+})

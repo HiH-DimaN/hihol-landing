@@ -129,6 +129,31 @@ async function checkFailure(browser) {
   return result
 }
 
+// A throwing analytics call after a saved lead must still show the lead number, not an error.
+async function checkAnalyticsFailure(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  const observed = observe(page)
+  await stub(page, 200)
+  await page.goto(target, { waitUntil: 'networkidle', timeout: 60000 })
+  await page.getByRole('button', { name: 'Только необходимые' }).click()
+  await page.evaluate(() => {
+    window.ym = () => {
+      throw new Error('ym is broken')
+    }
+  })
+  await fillForm(page)
+  await page.getByRole('button', { name: 'Отправить заявку' }).click()
+  const success = await page.getByText('заявка №202').waitFor({ timeout: 10000 }).then(() => true, () => false)
+  const result = {
+    success,
+    alerts: await page.locator('#contact div[role="alert"]').count(),
+    pageErrors: observed.pageErrors,
+  }
+  await context.close()
+  return result
+}
+
 function viewportBlocked(item) {
   const payload = item.payload || {}
   return [
@@ -168,9 +193,11 @@ async function run() {
   const results = []
   for (const viewport of viewports) results.push(await checkViewport(browser, viewport))
   const failure = await checkFailure(browser)
+  const analyticsFailure = await checkAnalyticsFailure(browser)
   await browser.close()
-  console.log(JSON.stringify({ target, results, failure }, null, 2))
-  process.exit(results.some(viewportBlocked) || failureBlocked(failure) ? 1 : 0)
+  console.log(JSON.stringify({ target, results, failure, analyticsFailure }, null, 2))
+  const analyticsBlocked = !analyticsFailure.success || analyticsFailure.alerts !== 0 || analyticsFailure.pageErrors.length > 0
+  process.exit(results.some(viewportBlocked) || failureBlocked(failure) || analyticsBlocked ? 1 : 0)
 }
 
 run().catch((error) => {

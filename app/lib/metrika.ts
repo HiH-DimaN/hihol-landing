@@ -16,5 +16,11 @@ export function trackGoal(
 ): void {
   if (typeof window === 'undefined') return
   if (!YM_ID) return
-  window.ym?.(YM_ID, 'reachGoal', goal, params)
+  // Analytics never breaks the caller: a goal fires after a lead is saved, and an error
+  // here must not turn that saved lead into a visible failure (and a duplicate resubmit).
+  try {
+    window.ym?.(YM_ID, 'reachGoal', goal, params)
+  } catch {
+    // ignore
+  }
 }

@@ -142,12 +142,7 @@ export default function TradeLeadForm() {
     }
     setLeadId(id)
     setStatus('success')
-    // The lead is saved: a failing analytics call must not show an error and invite a duplicate.
-    try {
-      trackGoal(TRADE_GOALS.formSubmit)
-    } catch {
-      // ignore
-    }
+    trackGoal(TRADE_GOALS.formSubmit)
   }
 
   if (status === 'success') {
