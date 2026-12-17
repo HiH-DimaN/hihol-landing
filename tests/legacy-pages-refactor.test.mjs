@@ -67,7 +67,7 @@ test('static export preserves the AI solutions contract', () => {
   assert.match(html, /AI-автоматизация бизнес-процессов под ключ/)
   assert.match(html, /Автоматизация B2B-процессов/)
   assert.match(html, /Цифры из работающих систем/)
-  assert.match(html, /99,7%/)
+  assert.match(html, /32,0%/)
   assert.match(html, /https:\/\/t\.me\/dmitry_hihol/)
   assert.match(html, /"@type":"Service"/)
   assert.match(html, /"@type":"BreadcrumbList"/)
