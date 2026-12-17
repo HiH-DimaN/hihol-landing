@@ -29,9 +29,9 @@ test('home page sells automation for trade companies with open prices', () => {
   assert.match(html, /<h1[^>]*>Автоматизация закупок и учёта для торговых компаний<\/h1>/)
   for (const text of [
     'Убираю ручной ввод счетов, заказов и сверок. Пилот на одном процессе за 2 недели, дальше — постоянная разработка. Код и доступы остаются у вас.',
-    'более 25 тыс.',
-    '99,7%',
-    '28% → 54%',
+    '29,5 тыс.',
+    '32,0%',
+    '62,9%',
     'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
     'Разбор процесса',
     'Бесплатно',
@@ -132,9 +132,9 @@ test('the niche proof block repeats the agreed case wording and figures', () => 
   const proof = html.slice(start, html.indexOf('</dl>', start))
   const pairs = [...proof.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]])
   assert.deepEqual(pairs, [
-    ['более 25 тыс.', 'счетов в месяц'],
-    ['99,7%', 'сверяются автоматически'],
-    ['28% → 54%', 'доля автозакупки за два месяца'],
+    ['29,5 тыс.', 'счетов разобрано в ноябре'],
+    ['32,0%', 'счетов к учёту подтвердил робот 1–17 декабря'],
+    ['62,9%', 'доля автозакупки 1–17 декабря'],
   ])
 })
 
@@ -143,9 +143,9 @@ test('case PDF: generator repeats the page figures and the committed PDF has 2 p
   assert.match(generator, /EXPECTED_PAGES = 2/)
   for (const text of [
     'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
-    'более 25 тыс.',
-    '99,7%',
-    '28% → 54%',
+    '29,5 тыс.',
+    '32,0%',
+    '62,9%',
     '60–90 тыс. ₽',
     '150–200 тыс. ₽/мес',
     '120–180 тыс. ₽',
@@ -217,7 +217,7 @@ test('every surface that shows the case repeats the agreed wording verbatim', ()
 // llms.txt: the header, the short description and the trade section; other offers keep their own wording.
 const tradeSections = (llms) => [llms.slice(0, llms.indexOf('## Основные страницы')), llms.slice(llms.indexOf('## Автоматизация для торговых компаний'), llms.indexOf('## Аудит сайта по 152-ФЗ'))].join('\n')
 
-// Issue #44: the third step is «Постоянная разработка», sold without hours; the case figure is 28% → 54%.
+// Issue #44: the third step is «Постоянная разработка», sold without hours.
 test('trade offer surfaces drop «сопровождение», hours and the old figures', () => {
   const banned = [/сопровожд(?!ение после аудита)/i, /8–10 ч/, /53%/, /август/i]
   const surfaces = {
@@ -233,6 +233,6 @@ test('trade offer surfaces drop «сопровождение», hours and the ol
   assert.match(read('scripts/generate_trade_case_pdf.py'), /Постоянная разработка/)
   const html = out('index.html')
   const caseBlock = html.slice(html.indexOf('id="case"'), html.indexOf('id="how"'))
-  assert.ok(caseBlock.includes('Цифры — из рабочих замеров сентября–ноября 2026 года.'), 'measurement note must sit in #case')
+  assert.ok(caseBlock.includes('В сентябре 2026 года робот выполнил 28,3% закупок, в ноябре — 54,3%, за 1–17 декабря — 62,9%. Среди счетов, готовых к передаче в учёт, доля автоматических подтверждений выросла с 24,2% в ноябре до 32,0% за 1–17 декабря.'), 'measurement note must sit in #case')
   assert.match(read('public/llms.txt'), /Постоянная разработка — 150–200 тыс\. ₽ в месяц/)
 })
