@@ -118,7 +118,7 @@ function HowWeWork() {
   return (
     <section id="how" className="px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-[1120px]">
-      <h2 className="text-3xl font-semibold md:text-4xl">Как работаем</h2>
+      <h2 className="text-3xl font-semibold md:text-4xl">Как работаю</h2>
       <ol className="mt-8 grid gap-5 lg:grid-cols-3">
         {TRADE_STEPS.map((step, index) => (
           <li key={step.name} className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">

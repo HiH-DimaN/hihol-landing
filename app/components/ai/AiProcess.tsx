@@ -5,7 +5,7 @@ export default function AiProcess() {
   return (
     <section id="process" className="border-y border-[var(--border)] bg-[var(--surface-2)]">
       <div className="mx-auto max-w-[1120px] px-4 py-16 sm:px-6 sm:py-20">
-        <AiSectionHeading eyebrow="Как работаем" title="Четыре шага от процесса к передаваемой системе" />
+        <AiSectionHeading eyebrow="Как работаю" title="Четыре шага от процесса к передаваемой системе" />
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {AI_PROCESS.map((step) => (
             <article key={step.num} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">

@@ -145,7 +145,7 @@ export const TRADE_FAQ: Faq[] = [
 
 export const TRADE_NAV = [
   { label: 'Кейс', href: '#case' },
-  { label: 'Как работаем', href: '#how' },
+  { label: 'Как работаю', href: '#how' },
   { label: 'Постоянная разработка', href: '#retainer' },
   { label: 'Вопросы', href: '#faq' },
 ]
