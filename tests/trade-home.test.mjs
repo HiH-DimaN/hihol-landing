@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { extractText } from 'unpdf'
 
 const root = process.cwd()
 const read = (p) => readFileSync(path.join(root, p), 'utf8')
@@ -26,13 +27,19 @@ const pageText = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (t
 
 test('home page sells automation for trade companies with open prices', () => {
   const html = out('index.html')
-  assert.match(html, /<h1[^>]*>Автоматизация закупок и учёта для торговых компаний<\/h1>/)
+  const hero = html.match(/<section[^>]*id="hero"[^>]*>(.*?)<\/section>/s)?.[1]
+  assert.ok(hero)
   for (const text of [
-    'Убираю ручной ввод счетов, заказов и сверок. Пилот на одном процессе за 2 недели, дальше — постоянная разработка. Код и доступы остаются у вас.',
+    'Сокращаю ручной ввод счетов и заказов. Сам внедряю ИИ и проверяю результат с вашей командой. Пилот на одном процессе за 2 недели.',
     '29,5 тыс.',
     '32,0%',
     '62,9%',
     'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
+  ]) assert.ok(hero.includes(text), `hero misses: ${text}`)
+  assert.match(hero, /<a [^>]*href="https:\/\/t\.me\/dmitry_hihol\?text=[^"]+"[^>]*>(?:<[^>]+>)*Разобрать мой процесс в Telegram(?:<\/span>)?<\/a>/)
+  assert.match(hero, /<a [^>]*href="\/case_trade_automation_hihol\.pdf"[^>]*>Скачать кейс \(PDF\)<\/a>/)
+  assert.match(hero, /<h1[^>]*>Автоматизация закупок и учёта для торговых компаний<\/h1>/)
+  for (const text of [
     'Разбор процесса',
     'Бесплатно',
     '30 минут',
@@ -44,8 +51,6 @@ test('home page sells automation for trade companies with open prices', () => {
     'каждый месяц — следующий процесс в работу или доработка сделанного',
     'реакция на сбой — в течение рабочего дня',
     'после первых 3 месяцев можно выйти с уведомлением за 30 дней',
-    'Разобрать процесс в Telegram',
-    'Скачать кейс (PDF)',
   ]) assert.ok(html.includes(text), `home page misses: ${text}`)
   assert.match(html, /href="https:\/\/t\.me\/dmitry_hihol\?text=[^"]+"/)
   assert.match(html, /href="\/case_trade_automation_hihol\.pdf"/)
@@ -133,26 +138,24 @@ test('the niche proof block repeats the agreed case wording and figures', () => 
   const pairs = [...proof.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]])
   assert.deepEqual(pairs, [
     ['29,5 тыс.', 'счетов разобрано в ноябре'],
-    ['32,0%', 'счетов к учёту подтвердил робот 1–17 декабря'],
-    ['62,9%', 'доля автозакупки 1–17 декабря'],
+    ['32,0%', 'готовых к учёту счетов подтвердил робот 1–17 декабря'],
+    ['62,9%', 'закупочных транзакций выполнил робот 1–17 декабря'],
   ])
 })
 
-test('case PDF: generator repeats the page figures and the committed PDF has 2 pages', () => {
-  const generator = read('scripts/generate_trade_case_pdf.py')
-  assert.match(generator, /EXPECTED_PAGES = 2/)
-  for (const text of [
-    'Торговая группа: закупка за рубежом, несколько юрлиц, продажи на маркетплейсах, более 20 тыс. заказов в месяц',
-    '29,5 тыс.',
-    '32,0%',
-    '62,9%',
-    '60–90 тыс. ₽',
-    '150–200 тыс. ₽/мес',
-    '120–180 тыс. ₽',
-  ]) assert.ok(generator.includes(text), `PDF generator misses: ${text}`)
+test('the downloadable case includes results, implementation and terms on three pages', async () => {
   const pdf = readFileSync(path.join(root, 'public/case_trade_automation_hihol.pdf'))
-  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
-  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 2)
+  const { text } = await extractText(new Uint8Array(pdf))
+  assert.equal(text.length, 3)
+  const [results, method, offer] = text.map((page) => page.replace(/\s+/g, ' '))
+  for (const figure of ['более 20 тыс. заказов', '29,5 тыс.', '32,0%', '62,9%', '1–17 ноября и 1–17 декабря', '8,6 п. п.']) {
+    assert.ok(results.includes(figure), `PDF results miss: ${figure}`)
+  }
+  assert.doesNotMatch(results + method, /выкуп|29 473|28 505|15 382/i)
+  assert.match(method, /Языковая модель.*Оператор.*Через 14 дней/)
+  for (const price of ['60–90 тыс. ₽', 'Аванс 50%', '150–200 тыс. ₽/мес', '120–180 тыс. ₽']) {
+    assert.ok(offer.includes(price), `PDF terms miss: ${price}`)
+  }
 })
 
 test('short form posts to /api/leads with the agreed defaults and goals', () => {
@@ -233,6 +236,6 @@ test('trade offer surfaces drop «сопровождение», hours and the ol
   assert.match(read('scripts/generate_trade_case_pdf.py'), /Постоянная разработка/)
   const html = out('index.html')
   const caseBlock = html.slice(html.indexOf('id="case"'), html.indexOf('id="how"'))
-  assert.ok(caseBlock.includes('В сентябре 2026 года робот выполнил 28,3% закупок, в ноябре — 54,3%, за 1–17 декабря — 62,9%. Среди счетов, готовых к передаче в учёт, доля автоматических подтверждений выросла с 24,2% в ноябре до 32,0% за 1–17 декабря.'), 'measurement note must sit in #case')
+  assert.ok(caseBlock.includes('Доля автоматических закупочных транзакций выросла с 28,3% в сентябре до 54,3% в ноябре 2026 года. За сопоставимые периоды 1–17 ноября и 1–17 декабря рост составил 8,6 п. п. (с 54,3% до 62,9%). Среди готовых к учёту счетов система подтвердила автоматически 24,2% в ноябре и 32,0% за 1–17 декабря.'), 'measurement note must sit in #case')
   assert.match(read('public/llms.txt'), /Постоянная разработка — 150–200 тыс\. ₽ в месяц/)
 })

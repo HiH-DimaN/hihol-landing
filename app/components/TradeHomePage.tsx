@@ -6,6 +6,7 @@ import {
   TRADE_FAQ,
   TRADE_GOALS,
   TRADE_HERO,
+  TRADE_METHOD,
   TRADE_NAV,
   TRADE_ONE_OFF,
   TRADE_PAINS,
@@ -48,9 +49,9 @@ function CaseFigures({ compact = false }: { compact?: boolean }) {
       {TRADE_CASE.figures.map((item) => (
         <div
           key={item.value}
-          className={compact ? 'rounded-xl border border-white/15 bg-white/[0.07] p-3 sm:p-5' : 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6'}
+          className={compact ? 'rounded-xl border border-white/15 bg-white/[0.07] p-2 sm:p-5' : 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6'}
         >
-          <dt className={compact ? 'text-lg font-semibold leading-tight text-teal-200 sm:text-2xl sm:whitespace-nowrap lg:text-3xl' : 'text-3xl font-semibold text-[var(--accent-text)]'}>{item.value}</dt>
+          <dt className={compact ? 'text-base font-semibold leading-tight text-teal-200 sm:text-2xl sm:whitespace-nowrap lg:text-3xl' : 'text-3xl font-semibold text-[var(--accent-text)]'}>{item.value}</dt>
           <dd className={compact ? 'mt-1 text-xs leading-snug text-slate-300 sm:text-sm' : 'mt-3 text-sm leading-relaxed text-[var(--text-muted)]'}>{item.label}</dd>
         </div>
       ))}
@@ -60,7 +61,7 @@ function CaseFigures({ compact = false }: { compact?: boolean }) {
 
 function Hero() {
   return (
-    <section id="hero" className="ai-home-hero relative overflow-hidden px-4 py-10 text-white sm:px-6 sm:py-20">
+    <section id="hero" className="ai-home-hero relative overflow-hidden px-4 py-6 text-white sm:px-6 sm:py-20">
       <div className="compliance-home-grid absolute inset-0 opacity-30" aria-hidden="true" />
       <div className="relative mx-auto max-w-[1120px]">
         <p className="hidden text-xs font-semibold uppercase tracking-[0.18em] text-teal-200 sm:block">{TRADE_HERO.eyebrow}</p>
@@ -71,7 +72,7 @@ function Hero() {
           <p className="mt-2 text-xs leading-snug text-slate-400">{TRADE_CASE.client}</p>
         </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <TrackedLink href={TRADE_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" goalName={TRADE_GOALS.heroTelegram} className={primaryButton}>{TRADE_HERO.telegramLabel}</TrackedLink>
+          <TrackedLink href={TRADE_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" goalName={TRADE_GOALS.heroTelegram} className={primaryButton}><span className="text-center">{TRADE_HERO.telegramLabel}</span></TrackedLink>
           <TrackedLink href={TRADE_CASE_PDF_HREF} download goalName={TRADE_GOALS.pdfDownload} className={ghostButton}>{TRADE_HERO.pdfLabel}</TrackedLink>
         </div>
       </div>
@@ -116,9 +117,19 @@ function Case() {
 
 function HowWeWork() {
   return (
-    <section id="how" className="px-4 py-16 sm:px-6 sm:py-20">
+    <section id="how" className="scroll-mt-16 px-4 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-[1120px]">
-      <h2 className="text-3xl font-semibold md:text-4xl">Как работаю</h2>
+      <h2 className="text-3xl font-semibold md:text-4xl">Как внедряю автоматизацию</h2>
+      <ol className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+        {TRADE_METHOD.map(([title, detail], index) => (
+          <li key={title} className="border-t border-[var(--border)] pt-4">
+            <span className="text-sm font-semibold text-[var(--accent-text)]">0{index + 1}</span>
+            <h3 className="mt-2 text-lg font-semibold">{title}</h3>
+            <p className="mt-2 leading-relaxed text-[var(--text-muted)]">{detail}</p>
+          </li>
+        ))}
+      </ol>
+      <h2 className="mt-14 text-3xl font-semibold md:text-4xl">Как работаю</h2>
       <ol className="mt-8 grid gap-5 lg:grid-cols-3">
         {TRADE_STEPS.map((step, index) => (
           <li key={step.name} className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
@@ -161,7 +172,7 @@ function Contact() {
         <div>
           <h2 className="text-balance text-3xl font-semibold md:text-5xl">Начнём с разбора процесса</h2>
           <p className="mt-6 text-lg leading-relaxed text-slate-300">30 минут, бесплатно. Напишите в Telegram, какой процесс отнимает больше всего времени, — предложу время для созвона.</p>
-          <TrackedLink href={TRADE_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" goalName={TRADE_GOALS.footerTelegram} className={`${primaryButton} mt-8`}>{TRADE_HERO.telegramLabel}</TrackedLink>
+          <TrackedLink href={TRADE_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" goalName={TRADE_GOALS.footerTelegram} className={`${primaryButton} mt-8`}><span className="text-center">{TRADE_HERO.telegramLabel}</span></TrackedLink>
           <p className="mt-6 text-sm leading-relaxed text-slate-400">Не пользуетесь Telegram? Оставьте короткую заявку — отвечу по указанному контакту.</p>
         </div>
         <TradeLeadForm />
