@@ -137,9 +137,9 @@ test('the niche proof block repeats the agreed case wording and figures', () => 
   const proof = html.slice(start, html.indexOf('</dl>', start))
   const pairs = [...proof.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]])
   assert.deepEqual(pairs, [
-    ['29,5 тыс.', 'счетов разобрано в ноябре'],
-    ['32,0%', 'готовых к учёту счетов подтвердил робот 1–17 декабря'],
-    ['62,9%', 'закупочных транзакций выполнил робот 1–17 декабря'],
+    ['29,5 тыс.', 'счетов распознано за ноябрь'],
+    ['32,0%', 'счетов передано в учёт без ручной проверки 1–17 декабря'],
+    ['62,9%', 'закупок оформил робот 1–17 декабря'],
   ])
 })
 
@@ -148,7 +148,7 @@ test('the downloadable case includes results, implementation and terms on three 
   const { text } = await extractText(new Uint8Array(pdf))
   assert.equal(text.length, 3)
   const [results, method, offer] = text.map((page) => page.replace(/\s+/g, ' '))
-  for (const figure of ['более 20 тыс. заказов', '29,5 тыс.', '32,0%', '62,9%', '1–17 ноября и 1–17 декабря', '8,6 п. п.']) {
+  for (const figure of ['более 20 тыс. заказов', '29,5 тыс.', '32,0%', '62,9%', '1–17 ноября она составляла 54,3%', 'остальные проверил человек']) {
     assert.ok(results.includes(figure), `PDF results miss: ${figure}`)
   }
   assert.doesNotMatch(results + method, /выкуп|29 473|28 505|15 382/i)
@@ -236,6 +236,6 @@ test('trade offer surfaces drop «сопровождение», hours and the ol
   assert.match(read('scripts/generate_trade_case_pdf.py'), /Постоянная разработка/)
   const html = out('index.html')
   const caseBlock = html.slice(html.indexOf('id="case"'), html.indexOf('id="how"'))
-  assert.ok(caseBlock.includes('Доля автоматических закупочных транзакций выросла с 28,3% в сентябре до 54,3% в ноябре 2026 года. За сопоставимые периоды 1–17 ноября и 1–17 декабря рост составил 8,6 п. п. (с 54,3% до 62,9%). Среди готовых к учёту счетов система подтвердила автоматически 24,2% в ноябре и 32,0% за 1–17 декабря.'), 'measurement note must sit in #case')
+  assert.ok(caseBlock.includes('Доля автозакупки выросла с 28,3% в сентябре до 54,3% в ноябре и 62,9% за 1–17 декабря 2026 года. За сопоставимый период 1–17 ноября она составляла 54,3%. Без ручной проверки в учёт передано 24,2% счетов в ноябре и 32,0% за 1–17 декабря, остальные проверил человек.'), 'measurement note must sit in #case')
   assert.match(read('public/llms.txt'), /Постоянная разработка — 150–200 тыс\. ₽ в месяц/)
 })
