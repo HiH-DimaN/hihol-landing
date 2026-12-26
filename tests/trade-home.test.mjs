@@ -148,9 +148,13 @@ test('the downloadable case includes results, implementation and terms on three 
   const { text } = await extractText(new Uint8Array(pdf))
   assert.equal(text.length, 3)
   const [results, method, offer] = text.map((page) => page.replace(/\s+/g, ' '))
-  for (const figure of ['более 20 тыс. заказов', '29,5 тыс.', '32,0%', '62,9%', '1–17 ноября она составляла 54,3%', 'остальные проверил человек']) {
-    assert.ok(results.includes(figure), `PDF results miss: ${figure}`)
-  }
+  const { client, figures, note } = agreedCase()
+  assert.ok(results.includes(client), 'PDF results miss the client wording')
+  assert.ok(results.includes(note), 'PDF results miss the note')
+  // The note repeats the percentages, so the cards are checked in their own block.
+  const cards = results.slice(results.indexOf('Цифры'), results.indexOf(note))
+  for (const [value, label] of figures) assert.ok(cards.includes(`${value} ${label}`), `PDF card misses: ${value} ${label}`)
+  assert.ok(method.includes('Поэтому долю таких счетов считаем только среди переданных в учёт.'), 'PDF method misses the base of the share')
   assert.doesNotMatch(results + method, /выкуп|29 473|28 505|15 382/i)
   assert.match(method, /Языковая модель.*Оператор.*Через 14 дней/)
   for (const price of ['60–90 тыс. ₽', 'Аванс 50%', '150–200 тыс. ₽/мес', '120–180 тыс. ₽']) {
