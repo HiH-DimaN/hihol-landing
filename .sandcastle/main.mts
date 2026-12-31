@@ -397,7 +397,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // accepts and fixes, or rejects with a reason, every finding.
     // -----------------------------------------------------------------------
     const sessions = [...implement.iterations, ...review.iterations].flatMap((it) => it.sessionFilePath ?? []);
-    const report = runXreview(branch, step.issue, step.comment, sessions);
+    const report = runXreview(branch, step.issue, step.report, sessions);
     if (report) {
       const fix = await sandbox.run({
         name: "xreview-fixer",

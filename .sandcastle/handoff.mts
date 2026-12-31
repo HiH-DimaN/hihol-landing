@@ -1,13 +1,16 @@
 // The implementer cannot reach GitHub (the sandbox gets no token), so it reports its outcome in a
 // <handoff> tag and the host applies the labels and comment. Pure, so handoff.test.mts can pin it.
 
-export type Handoff = { issue: number; status: "done" | "blocked"; comment: string };
+export type Handoff = { issue: number; status: "done" | "blocked"; comment: string; report: string };
 
 // "none": the agent printed no block, which is how it says there was nothing to start.
 // "invalid": it printed one the host cannot trust, which must never pass for "nothing to start".
 export type Parsed = { kind: "none" } | { kind: "invalid"; reason: string } | { kind: "ok"; handoff: Handoff };
 
 const MAX_COMMENT = 5000;
+// The independent review compares every check the implementer names with the session log, so it gets the
+// report beyond what GitHub is shown.
+const MAX_REPORT = 50_000;
 
 // The last <handoff>{json}</handoff> in the agent's output, checked against the queue it was given:
 // a number outside the queue (a typo, or an issue body talking the agent into it) is rejected.
@@ -25,7 +28,7 @@ export function parseHandoff(stdout: string, queue: ReadonlySet<number>): Parsed
   if (typeof issue !== "number" || !queue.has(issue)) return { kind: "invalid", reason: `issue ${String(issue)} is not in the queue` };
   if (status !== "done" && status !== "blocked") return { kind: "invalid", reason: `unknown status ${String(status)}` };
   if (typeof comment !== "string" || comment.trim() === "") return { kind: "invalid", reason: "the comment is empty" };
-  return { kind: "ok", handoff: { issue, status, comment: comment.slice(0, MAX_COMMENT) } };
+  return { kind: "ok", handoff: { issue, status, comment: comment.slice(0, MAX_COMMENT), report: comment.slice(0, MAX_REPORT) } };
 }
 
 // Distinct issue numbers on "Refs #N" lines of the branch's commit messages.
@@ -34,7 +37,7 @@ export function refsInCommits(commitLog: string): number[] {
 }
 
 export type Step =
-  | { action: "review"; issue: number; comment: string } // mark ready-for-human, then review and one PR for this issue
+  | { action: "review"; issue: number; comment: string; report: string } // mark ready-for-human, then review and one PR for this issue
   | { action: "blocked"; issue: number; comment: string } // mark needs-info, then the next issue
   | { action: "stop" } // nothing the implementer could start
   | { action: "fail"; reason: string }; // the outcome cannot be trusted: touch nothing on GitHub, exit non-zero
@@ -46,12 +49,12 @@ export function nextStep(parsed: Parsed, commits: number, commitLog: string, que
   const refs = refsInCommits(commitLog);
   if (commits > 0) {
     if (parsed.kind === "ok") {
-      const { issue, status, comment } = parsed.handoff;
+      const { issue, status, comment, report } = parsed.handoff;
       if (status === "blocked") return { action: "fail", reason: `#${issue} is reported blocked, but work was committed` };
       if (refs.length !== 1 || refs[0] !== issue) return { action: "fail", reason: `the hand-off names #${issue}, the commits reference ${refs.length ? refs.map((n) => `#${n}`).join(", ") : "no issue"}` };
-      return { action: "review", issue, comment };
+      return { action: "review", issue, comment, report };
     }
-    if (refs.length === 1 && queue.has(refs[0])) return { action: "review", issue: refs[0], comment: NO_NOTE };
+    if (refs.length === 1 && queue.has(refs[0])) return { action: "review", issue: refs[0], comment: NO_NOTE, report: NO_NOTE };
     const why = parsed.kind === "invalid" ? parsed.reason : "no hand-off block";
     return { action: "fail", reason: `${why}, and the commits reference ${refs.length ? refs.map((n) => `#${n}`).join(", ") : "no queued issue"}` };
   }
