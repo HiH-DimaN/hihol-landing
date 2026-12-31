@@ -103,6 +103,8 @@ public/
 
 ## Сборка и деплой
 
+С 31.12.2026 страницы без форм размещаются на отдельном сервере с Caddy: `node scripts/build-static-host.mjs`, затем `sudo bash deploy/install-static-host.sh` (`docs/RUNBOOK.md`, раздел 0). Контур Coolify ниже — прежний, для варианта с формами.
+
 Текущий подтверждённый production-контур остаётся static-only: `git push` → Coolify собирает `Dockerfile` → внутренний Caddy раздаёт `out/` на порту 3000 → Coolify Traefik принимает публичный HTTP/HTTPS. Активация анкеты требует отдельного перехода на `deploy/intake.compose.yml` (web + internal API + PostgreSQL) и ещё не выполнена. Серверный Next runtime, системный Caddy и `/var/www/hihol` не используются.
 
 Локальная проверка точного production image не занимает порты 3000 и 3100:

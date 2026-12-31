@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LEAD_FORMS_ENABLED } from '../lib/leadForms'
 import { nichePages } from '../lib/nichePages'
 import {
   TRADE_CASE,
@@ -15,6 +16,7 @@ import {
   TRADE_TELEGRAM_HREF,
 } from '../lib/tradeHomeData'
 import { AuthorSection, FaqSection } from './NicheLandingPage'
+import DirectContact from './DirectContact'
 import SiteFooter from './SiteFooter'
 import TrackedLink from './TrackedLink'
 import TradeLeadForm from './trade/TradeLeadForm'
@@ -173,9 +175,9 @@ function Contact() {
           <h2 className="text-balance text-3xl font-semibold md:text-5xl">Начнём с разбора процесса</h2>
           <p className="mt-6 text-lg leading-relaxed text-slate-300">30 минут, бесплатно. Напишите в Telegram, какой процесс отнимает больше всего времени, — предложу время для созвона.</p>
           <TrackedLink href={TRADE_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" goalName={TRADE_GOALS.footerTelegram} className={`${primaryButton} mt-8`}><span className="text-center">{TRADE_HERO.telegramLabel}</span></TrackedLink>
-          <p className="mt-6 text-sm leading-relaxed text-slate-400">Не пользуетесь Telegram? Оставьте короткую заявку — отвечу по указанному контакту.</p>
+          <p className="mt-6 text-sm leading-relaxed text-slate-400">{LEAD_FORMS_ENABLED ? 'Не пользуетесь Telegram? Оставьте короткую заявку — отвечу по указанному контакту.' : 'Не пользуетесь Telegram? Напишите на почту — отвечу письмом.'}</p>
         </div>
-        <TradeLeadForm />
+        {LEAD_FORMS_ENABLED ? <TradeLeadForm /> : <DirectContact telegramHref={TRADE_TELEGRAM_HREF} goalName={TRADE_GOALS.footerTelegram} />}
       </div>
     </section>
   )
