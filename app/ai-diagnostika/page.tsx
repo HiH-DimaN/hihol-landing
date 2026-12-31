@@ -2,14 +2,18 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import AiDiagnosticForm from '../components/AiDiagnosticForm'
+import DirectContact from '../components/DirectContact'
 import SiteFooter from '../components/SiteFooter'
 import AiHeader from '../components/ai/AiHeader'
 import { AI_INTAKE_RESULTS } from '../lib/aiIntakeData'
+import { LEAD_FORMS_ENABLED } from '../lib/leadForms'
 import { OG_IMAGE, TWITTER_IMAGE } from '../lib/seo'
 import { SITE_NAME, SITE_URL, TELEGRAM_URL } from '../lib/site'
 
 const canonical = `${SITE_URL}/ai-diagnostika`
-const description = 'Структурированная анкета по AI-автоматизации: процесс, объём, системы и ограничения. Предварительная карта решения и диапазон бюджета без Google Forms.'
+const description = LEAD_FORMS_ENABLED
+  ? 'Структурированная анкета по AI-автоматизации: процесс, объём, системы и ограничения. Предварительная карта решения и диапазон бюджета без Google Forms.'
+  : 'Предварительный разбор одного процесса: где оправдана AI-автоматизация, что войдёт в первый пилот и какой диапазон бюджета реалистичен.'
 
 export const metadata: Metadata = {
   title: `Предварительная AI-диагностика — ${SITE_NAME}`,
@@ -76,17 +80,17 @@ export default function AiDiagnosticPage() {
                 <ul className="mt-5 grid gap-3 text-sm leading-relaxed text-slate-300">
                   {AI_INTAKE_RESULTS.map((item) => <li key={item} className="flex gap-3"><span className="font-semibold text-teal-200">—</span><span>{item}</span></li>)}
                 </ul>
-                <p className="mt-5 border-t border-white/10 pt-5 text-sm leading-relaxed text-slate-300">Не готовы заполнять анкету? <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-200 underline underline-offset-4">Задайте вопрос в Telegram</a>.</p>
+                {LEAD_FORMS_ENABLED && <p className="mt-5 border-t border-white/10 pt-5 text-sm leading-relaxed text-slate-300">Не готовы заполнять анкету? <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-200 underline underline-offset-4">Задайте вопрос в Telegram</a>.</p>}
               </aside>
             </div>
           </div>
         </section>
         <section className="px-4 py-12 sm:px-6 sm:py-16">
           <div className="mx-auto max-w-3xl">
-            <Suspense fallback={<div className="rounded-2xl border border-[var(--border)] bg-white p-8 text-[var(--text-muted)]">Загружаю анкету…</div>}>
+            {LEAD_FORMS_ENABLED ? <><Suspense fallback={<div className="rounded-2xl border border-[var(--border)] bg-white p-8 text-[var(--text-muted)]">Загружаю анкету…</div>}>
               <AiDiagnosticForm />
             </Suspense>
-            <p className="mt-6 text-sm leading-relaxed text-[var(--text-muted)]">Данные используются только для ответа на обращение и подготовки предварительного разбора. Не прикладывайте персональные данные клиентов, пароли и конфиденциальные документы.</p>
+            <p className="mt-6 text-sm leading-relaxed text-[var(--text-muted)]">Данные используются только для ответа на обращение и подготовки предварительного разбора. Не прикладывайте персональные данные клиентов, пароли и конфиденциальные документы.</p></> : <DirectContact telegramHref={TELEGRAM_URL} goalName="ai_intake_telegram" />}
           </div>
         </section>
       </main>

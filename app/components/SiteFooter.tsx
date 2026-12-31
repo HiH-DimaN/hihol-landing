@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LEAD_FORMS_ENABLED } from '../lib/leadForms'
 import { nichePageList } from '../lib/nichePages'
 import { EMAIL, TELEGRAM_CHANNEL_URL, TELEGRAM_URL } from '../lib/site'
 import { TRADE_GOALS, TRADE_TELEGRAM_HREF } from '../lib/tradeHomeData'
@@ -49,7 +50,9 @@ const content: Record<Direction, { description: string; note: string }> = {
   },
   neutral: {
     description: 'HIHOL объединяет технический аудит цифровых контуров и разработку AI-автоматизации для бизнеса.',
-    note: 'Собственная AI-диагностика собирает только данные обращения. Яндекс.Метрика загружается только после явного согласия в cookie-баннере.',
+    note: LEAD_FORMS_ENABLED
+      ? 'Собственная AI-диагностика собирает только данные обращения. Яндекс.Метрика загружается только после явного согласия в cookie-баннере.'
+      : 'Заявки принимаются в Telegram и по почте, форм на сайте нет. Яндекс.Метрика загружается только после явного согласия в cookie-баннере.',
   },
 }
 

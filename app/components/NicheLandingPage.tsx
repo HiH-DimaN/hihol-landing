@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { LEAD_FORMS_ENABLED } from '../lib/leadForms'
 import type { Faq } from '../lib/faqs'
 import type { NicheAuthor, NichePage } from '../lib/nichePages'
 import { aiIntakeHref } from '../lib/aiIntakeData'
@@ -201,7 +202,7 @@ export function FaqSection({ faq, id }: { faq: Faq[]; id?: string }) {
 function NicheFinalCta({ page }: { page: NichePage }) {
   return (
     <section className="ai-final-panel px-4 py-16 text-white sm:px-6 sm:py-20">
-      <div className="mx-auto max-w-3xl text-center"><h2 className="text-balance text-3xl font-semibold md:text-5xl">Начать можно с короткой диагностики</h2><p className="mt-6 text-lg leading-relaxed text-slate-300">Ответьте на вопросы о процессе. В предварительном разборе определим возможный первый контур, вопросы к данным и порядок оценки.</p><div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><TrackedLink href={aiIntakeHref('niche_final', page.slug)} goalName={`${page.slug}_bottom_diagnostic_click`} className="inline-flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--accent)] px-7 font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-strong)]">Пройти диагностику</TrackedLink><TrackedLink href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" goalName={`${page.slug}_bottom_telegram_click`} className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-white/20 px-7 font-semibold hover:bg-white/10">Написать в Telegram</TrackedLink></div><Link href="/ai" className="mt-5 inline-flex font-semibold text-teal-200 underline underline-offset-4">Вернуться к AI-решениям</Link></div>
+      <div className="mx-auto max-w-3xl text-center"><h2 className="text-balance text-3xl font-semibold md:text-5xl">Начать можно с короткой диагностики</h2><p className="mt-6 text-lg leading-relaxed text-slate-300">{LEAD_FORMS_ENABLED ? 'Ответьте на вопросы о процессе.' : 'Опишите процесс в Telegram или по почте.'} В предварительном разборе определим возможный первый контур, вопросы к данным и порядок оценки.</p><div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><TrackedLink href={aiIntakeHref('niche_final', page.slug)} goalName={`${page.slug}_bottom_diagnostic_click`} className="inline-flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--accent)] px-7 font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-strong)]">Пройти диагностику</TrackedLink><TrackedLink href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" goalName={`${page.slug}_bottom_telegram_click`} className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-white/20 px-7 font-semibold hover:bg-white/10">Написать в Telegram</TrackedLink></div><Link href="/ai" className="mt-5 inline-flex font-semibold text-teal-200 underline underline-offset-4">Вернуться к AI-решениям</Link></div>
     </section>
   )
 }
