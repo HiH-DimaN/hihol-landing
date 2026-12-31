@@ -36,9 +36,9 @@ Pick the highest-priority open issue that is not blocked by another open issue. 
 ## Workflow
 
 1. **Explore** — read the issue carefully, and the parent PRD if it is among the mentioned issues. Read the relevant source files and tests before writing any code.
-2. **Plan** — decide what to change and why. Keep the change as small as possible.
+2. **Plan** — decide what to change and why. Keep the change as small as possible. Before the first edit, run the `Check` of each acceptance criterion once and keep its result as `Before`; for one you cannot run, or step 4 forbids, `Before` is `not measured: <reason>`.
 3. **Execute** — use RGR (Red → Green → Repeat → Refactor): write a failing test first, then write the implementation to pass it.
-4. **Verify** — run the typecheck, lint and tests that `CLAUDE.md` / `AGENTS.md` prescribe for the code you touched. Fix any failures before proceeding.
+4. **Verify** — run the typecheck, lint and tests that `CLAUDE.md` / `AGENTS.md` prescribe for the code you touched. Fix any failures before proceeding. Then run the `Check` of each acceptance criterion and compare it with `Expect`; on a mismatch fix the code and repeat, and if it still misses, hand off as `blocked`. Never run a check that writes to production, sends, pays or starts a paid model run. The hand-off `comment` lists every criterion with its `Before` and the result you saw, and one you could not check is listed as not checked. Run each check as a command of its own, with nothing after it that hides its exit code (`| tail`, `; echo`), and give it in the `comment` on its own line as ``- проверка: `<command>` → <result>``: the independent review compares those lines with your session's log. The comment is published on GitHub: a command that needs a secret reads it from the environment and never spells it out.
 5. **Commit** — make a single git commit. The message MUST:
    - Start with `RALPH:` prefix
    - Include the task completed and any PRD reference
