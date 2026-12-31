@@ -5,11 +5,7 @@
 	admin off
 }
 
-www.hihol.ru {
-	redir https://hihol.ru{uri} 301
-}
-
-hihol.ru {
+(site) {
 	encode gzip zstd
 
 	header {
@@ -18,7 +14,6 @@ hihol.ru {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		-Server
 	}
 
 	handle /healthz {
@@ -46,6 +41,20 @@ hihol.ru {
 		rewrite @404 /404.html
 		file_server
 	}
+}
+
+hihol.ru {
+	import site
+}
+
+www.hihol.ru {
+	redir https://hihol.ru{uri} 301
+}
+
+# The same site without TLS, for this machine only: the installer checks real pages before DNS points here.
+http://127.0.0.1:8480 {
+	bind 127.0.0.1
+	import site
 }
 
 # By address, before DNS points here: lets the owner check from a phone that the server is reachable.

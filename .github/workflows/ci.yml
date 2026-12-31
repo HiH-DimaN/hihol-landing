@@ -37,6 +37,9 @@ jobs:
       # tests/static-server.cjs on a free port (tests/run-browser-checks.cjs).
       - run: npx playwright install --with-deps chromium
       - run: node tests/run-browser-checks.cjs
+      # The build without lead forms, for the host without the intake database. Replaces out/, so it runs last.
+      - run: node scripts/build-static-host.mjs
+      - run: node tests/static-host-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

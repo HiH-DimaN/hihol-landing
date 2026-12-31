@@ -12,7 +12,8 @@
 там нет: заявки россиян должны храниться в России, поэтому вместо форм стоят Telegram и почта.
 
 - **Выложить или обновить**: `node scripts/build-static-host.mjs && sudo bash deploy/install-static-host.sh`.
-- **Откатить**: `sudo mv /srv/hihol-landing /srv/hihol-landing.bad && sudo mv /srv/hihol-landing.previous /srv/hihol-landing`.
+- **Откатить**: `sudo bash deploy/install-static-host.sh --rollback`.
+- **Убрать сайт с сервера**: `sudo systemctl disable --now caddy && sudo ufw delete allow 80/tcp && sudo ufw delete allow 443/tcp`.
 - **Сайт не открывается**: `systemctl status caddy`, `journalctl -u caddy -n 50`, затем `sudo systemctl restart caddy`.
 - **DNS**: зона в Beget, записи A `hihol.ru` и `www.hihol.ru` -> 82.23.250.23. Сертификат Caddy получает сам.
 - **Вернуть формы**: на сервере в России собрать сайт обычным `npm run build` и поднять `deploy/intake.compose.yml`.
