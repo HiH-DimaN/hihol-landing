@@ -28,11 +28,27 @@ import { join } from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { nextStep, parseHandoff } from "./handoff.mts";
+import { linkReviewModules } from "./xreview-deps.mts";
 import { reportPathFrom } from "./xreview-report.mts";
+
+// Silence a phase may keep before Sandcastle kills it. The default 600 s is shorter than one full test
+// run on a shared host: Claude Code moves a command past 10 min to the background and the agent waits
+// for it without output, so runs were killed mid-test with the work uncommitted (invoices 12.12.2026,
+// Buying 07.12, hihol-landing 01.12).
+const PHASE_IDLE_TIMEOUT_S = Number(process.env.SANDCASTLE_IDLE_TIMEOUT_S ?? 2400);
+// Seconds, not ms: a value past ~24 days overflows the timer and silently disables the idle kill.
+if (!Number.isInteger(PHASE_IDLE_TIMEOUT_S) || PHASE_IDLE_TIMEOUT_S < 60 || PHASE_IDLE_TIMEOUT_S > 86_400) {
+  throw new Error(`SANDCASTLE_IDLE_TIMEOUT_S must be whole seconds from 60 to 86400, got ${process.env.SANDCASTLE_IDLE_TIMEOUT_S}`);
+}
 
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
+
+// Claude model of every phase (implementer, reviewer, xreview triage). The independent review is another
+// family's model, set by XREVIEW_MODEL. An empty value counts as unset.
+const MODEL = process.env.SANDCASTLE_MODEL || "claude-opus-5-5";
+console.log(`Sandcastle model: ${MODEL}`);
 
 // Maximum number of implement→review cycles to run before stopping.
 // Each cycle works on one issue. Raise this to process more issues per run.
@@ -52,10 +68,25 @@ const copyToWorktree = ["node_modules"];
 // The sandbox has its own home, so browsers downloaded on the host (~/.cache/ms-playwright) are invisible there.
 // Mount them read-only so agents can check UI changes in a real browser (see CODING_STANDARDS.md).
 const PLAYWRIGHT_BROWSERS = join(homedir(), ".cache/ms-playwright");
+// A pnpm repo's node_modules links into the host's pnpm store, which the sandbox's own home cannot see: without it
+// `pnpm add` fails (ERR_PNPM_UNEXPECTED_STORE) and the fallback `pnpm install` downloads every package again into
+// the worktree. Mount the host store read-write so a ticket that adds a dependency fetches only that package.
+const PNPM_STORE = (() => {
+  if (!existsSync("pnpm-lock.yaml")) return undefined;
+  try {
+    const path = execFileSync("pnpm", ["store", "path"], { encoding: "utf8" }).trim();
+    return existsSync(path) ? path : undefined;
+  } catch {
+    return undefined;
+  }
+})();
 const sandboxOptions = {
-  mounts: existsSync(PLAYWRIGHT_BROWSERS)
-    ? [{ hostPath: PLAYWRIGHT_BROWSERS, sandboxPath: PLAYWRIGHT_BROWSERS, readonly: true }]
-    : [],
+  mounts: [
+    ...(existsSync(PLAYWRIGHT_BROWSERS)
+      ? [{ hostPath: PLAYWRIGHT_BROWSERS, sandboxPath: PLAYWRIGHT_BROWSERS, readonly: true }]
+      : []),
+    ...(PNPM_STORE ? [{ hostPath: PNPM_STORE, sandboxPath: PNPM_STORE, readonly: false }] : []),
+  ],
   env: {
     // No GitHub credentials in the sandbox: .sandcastle/.env holds the host's token, and the agent could push
     // to main or merge with it (no repo here can protect main on its plan). The host reads the queue and
@@ -65,6 +96,7 @@ const sandboxOptions = {
     GH_ENTERPRISE_TOKEN: "",
     GITHUB_ENTERPRISE_TOKEN: "",
     ...(existsSync(PLAYWRIGHT_BROWSERS) ? { PLAYWRIGHT_BROWSERS_PATH: PLAYWRIGHT_BROWSERS } : {}),
+    ...(PNPM_STORE ? { npm_config_store_dir: PNPM_STORE } : {}),
   },
 };
 
@@ -130,20 +162,25 @@ const XREVIEW = join(homedir(), ".claude/skills/xreview/xreview.sh");
 const XREVIEW_ATTEMPT_S = Number(process.env.XREVIEW_TIMEOUT ?? 1200);
 const XREVIEW_TOTAL_MS = (3 * XREVIEW_ATTEMPT_S + 60 + 120) * 1000;
 
-function runXreview(branch: string, issue: number): string | null {
+function runXreview(branch: string, issue: number, handoff: string, sessions: string[]): string | null {
   if (!existsSync(XREVIEW)) return null;
   const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const dir = mkdtempSync(join(tmpdir(), "sandcastle-xreview-"));
   const spec = join(dir, "spec.md");
   writeFileSync(spec, execFileSync("gh", ["issue", "view", String(issue), "--json", "number,title,body", "-q", '"# #" + (.number|tostring) + " " + .title + "\n\n" + .body'], { encoding: "utf8", maxBuffer: GH_BUFFER }));
+  // What the implementer says about its own work goes apart from the issue: claims to check, not requirements.
+  const notes = join(dir, "notes.md");
+  writeFileSync(notes, `${handoff}\n\n## Commit messages\n\n${git("log", "--reverse", "--format=%B", `${BASE}..${branch}`)}\n`);
   const checkout = join(dir, "checkout");
   git("worktree", "add", "--detach", checkout, branch);
+  // The read-only reviewer can run tests when the branch and installed dependencies agree.
+  const unlinkModules = linkReviewModules(process.cwd(), checkout);
   try {
-    const out = execFileSync("bash", [XREVIEW, BASE, spec], {
+    const out = execFileSync("bash", [XREVIEW, BASE, spec, notes], {
       cwd: checkout,
       encoding: "utf8",
       timeout: XREVIEW_TOTAL_MS,
-      env: { ...process.env, XREVIEW_TIMEOUT: String(XREVIEW_ATTEMPT_S) },
+      env: { ...process.env, XREVIEW_TIMEOUT: String(XREVIEW_ATTEMPT_S), XREVIEW_SESSION: sessions.join(":") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const path = reportPathFrom(out, existsSync);
@@ -153,8 +190,12 @@ function runXreview(branch: string, issue: number): string | null {
     console.log(`xreview did not run: ${String(error).split("\n")[0]}`);
     return null;
   } finally {
-    git("worktree", "remove", "--force", checkout);
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      unlinkModules();
+    } finally {
+      git("worktree", "remove", "--force", checkout);
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -289,7 +330,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     const implement = await sandbox.run({
       name: "implementer",
       maxIterations: 1,
-      agent: sandcastle.claudeCode("claude-opus-5-5"),
+      idleTimeoutSeconds: PHASE_IDLE_TIMEOUT_S,
+      agent: sandcastle.claudeCode(MODEL),
       promptFile: "./.sandcastle/implement-prompt.md",
       promptArgs: { BRANCH: branch, ISSUES: queue.json, REFERENCED: readReferenced(queue) },
     });
@@ -337,7 +379,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     const review = await sandbox.run({
       name: "reviewer",
       maxIterations: 1,
-      agent: sandcastle.claudeCode("claude-opus-5-5"),
+      idleTimeoutSeconds: PHASE_IDLE_TIMEOUT_S,
+      agent: sandcastle.claudeCode(MODEL),
       promptFile: "./.sandcastle/review-prompt.md",
       promptArgs: {
         BRANCH: branch,
@@ -353,12 +396,14 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // Another model family reviews the branch against its issue; a third agent
     // accepts and fixes, or rejects with a reason, every finding.
     // -----------------------------------------------------------------------
-    const report = runXreview(branch, step.issue);
+    const sessions = [...implement.iterations, ...review.iterations].flatMap((it) => it.sessionFilePath ?? []);
+    const report = runXreview(branch, step.issue, step.comment, sessions);
     if (report) {
       const fix = await sandbox.run({
         name: "xreview-fixer",
         maxIterations: 1,
-        agent: sandcastle.claudeCode("claude-opus-5-5"),
+        idleTimeoutSeconds: PHASE_IDLE_TIMEOUT_S,
+        agent: sandcastle.claudeCode(MODEL),
         promptFile: "./.sandcastle/xreview-fix-prompt.md",
         // The report is untrusted text: defuse the prompt's shell-expansion syntax.
         promptArgs: { BRANCH: branch, REPORT: defuse(report) },
